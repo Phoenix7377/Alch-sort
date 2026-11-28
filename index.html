@@ -957,8 +957,8 @@ isPaused = true;
 openModal(
 'Conveyor Overflowed!',
 'Too many potions stacked up on a side conveyor. Keep moving them onto the shelves to clear sets of 3!',
-'Retry Level',
-() => initLevel(level)
+gameMode === 'levels' ? 'Retry Level' : 'Restart run',
+() => gameMode === 'levels' ? initLevel(level) : startGameMode(gameMode)
 );
 }
 function updateComboUI() {
