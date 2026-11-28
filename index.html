@@ -607,7 +607,7 @@ gameEnded = false;
 combo = 1;
 lastMatchTime = 0;
 nextSpawnSide = 'left';
-freezeTimer = 0; frozenSide = null; honeyTimer = 0; honeySide = null; spawnStallTimer = 0;
+freezeTimer=0;frozenSide=null;honeyTimer=0;honeySide=null;spawnStallTimer=0;royalFavorTimer=0;conveyorMorphTimer=0;conveyorMorphSide=null;conveyorMorphType=null;lastMovedTypeId=null;
 tapSelected = null;
 conveyorItems = [];
 document.getElementById('leftTrack').innerHTML = '';
@@ -1005,7 +1005,7 @@ document.getElementById('scoreDisplay').textContent=score;saveHighScore();docume
 
 document.getElementById('goldDisplay').textContent=gold;
 const objective=document.getElementById('objectiveDisplay');
-if(objective){if(gameMode==='levels'){const sec=Math.ceil(levelTimeRemaining);objective.textContent='Goal '+Math.max(0,levelTargetScore-(score-levelStartScore))+' pts · '+Math.floor(sec/60)+':'+String(sec%60).padStart(2,'0');objective.hidden=false;}else objective.hidden=true;}
+if(objective){if(gameMode==='levels'){const sec=Math.ceil(levelTimeRemaining);objective.textContent='Goal '+Math.max(0,levelTargetScore-(score-levelStartScore))+' pts · '+Math.floor(sec/60)+':'+String(sec%60).padStart(2,'0')+(royalFavorTimer>0?' · Favor x2 '+Math.ceil(royalFavorTimer)+'s':'')+(conveyorMorphTimer>0?' · Mimicry '+Math.ceil(conveyorMorphTimer)+'s':'');objective.hidden=false;}else objective.hidden=true;}
 if(typeof renderPowerBar==='function')renderPowerBar();
 }
 /* POWER-UPS */
@@ -1037,10 +1037,10 @@ for(const item of conveyorItems)if(sources.length<3&&item.typeId===targetId)sour
 if(sources.length!==3){gold+=55;isPaused=false;return;}
 const ghosts=[],tx=window.innerWidth/2,ty=window.innerHeight/2;
 for(const src of sources){if(!src.el)continue;const r=src.el.getBoundingClientRect();const g=document.createElement('div');g.className='brew-ghost';g.innerHTML=getPotionSVG(targetId);g.style.left=r.left+'px';g.style.top=r.top+'px';document.body.appendChild(g);ghosts.push(g);requestAnimationFrame(()=>{g.style.left=tx+'px';g.style.top=ty+'px';g.style.transform='scale(.2) rotate(240deg)';g.style.opacity='0';});}
-setTimeout(()=>{for(const src of sources){if(src.kind==='shelf')shelves[src.c][src.s]=null;else{src.item.el.remove();conveyorItems=conveyorItems.filter(x=>x.uid!==src.item.uid);}}ghosts.forEach(g=>g.remove());score+=100*combo;gold+=8*combo;isPaused=false;checkLevelProgress();checkMatches();updateHUD();},440);
+setTimeout(()=>{for(const src of sources){if(src.kind==='shelf')shelves[src.c][src.s]=null;else{src.item.el.remove();conveyorItems=conveyorItems.filter(x=>x.uid!==src.item.uid);}}ghosts.forEach(g=>g.remove());const pointMultiplier=royalFavorTimer>0?2:1;score+=100*combo*pointMultiplier;gold+=8*combo*pointMultiplier;isPaused=false;checkLevelProgress();checkMatches();updateHUD();},440);
 updateHUD();
 }
-function useBanish(){if(gold<35||isPaused||gameEnded||!equippedPowers.includes('banish')||!conveyorItems.length)return;gold-=35;const l=conveyorItems.filter(x=>x.side==='left'),r=conveyorItems.filter(x=>x.side==='right'),g=l.length>=r.length?l:r,t=g[g.length-1]||conveyorItems[conveyorItems.length-1];if(t){const q=t.el.getBoundingClientRect();spawnPoofEffect(q.left+q.width/2,q.top+q.height/2);t.el.remove();conveyorItems=conveyorItems.filter(x=>x.uid!==t.uid);score+=50;checkLevelProgress();}updateHUD();}
+function useBanish(){if(gold<35||isPaused||gameEnded||!equippedPowers.includes('banish')||!conveyorItems.length)return;gold-=35;const l=conveyorItems.filter(x=>x.side==='left'),r=conveyorItems.filter(x=>x.side==='right'),g=l.length>=r.length?l:r,t=g[g.length-1]||conveyorItems[conveyorItems.length-1];if(t){const q=t.el.getBoundingClientRect();spawnPoofEffect(q.left+q.width/2,q.top+q.height/2);t.el.remove();conveyorItems=conveyorItems.filter(x=>x.uid!==t.uid);score+=50*(royalFavorTimer>0?2:1);checkLevelProgress();}updateHUD();}
 function useMimicry(){
  if(gold<55||isPaused||gameEnded||!equippedPowers.includes('morph')||!lastMovedTypeId||conveyorMorphTimer>0)return;
  gold-=55;
