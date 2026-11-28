@@ -1,4 +1,4 @@
-const CACHE_NAME = 'alch-sort-shell-v1.8.0';
+const CACHE_NAME = 'alch-sort-shell-v1.10.0';
 const APP_FILES = ['./', './index.html', './version.json', './previous/index.html'];
 
 self.addEventListener('install', event => {
