@@ -7,6 +7,8 @@
   <meta http-equiv="Pragma" content="no-cache" />
   <meta http-equiv="Expires" content="0" />
   <meta name="theme-color" content="#2c1a12" />
+  <link rel="manifest" href="./manifest.webmanifest" />
+  <link rel="icon" href="./icon.svg" type="image/svg+xml" />
   <title>Alchemist's Shelf</title>
   <style>
     :root {
@@ -530,6 +532,9 @@
       <button type="button" class="action-btn" id="modalBtn">Next Level</button>
       <button type="button" class="utility-btn secondary-action" id="resetLevelBtn" hidden>Reset level</button>
       <div class="modal-tools" id="modalTools" hidden>
+        <button type="button" class="utility-btn action-btn" id="installAppBtn">Install app</button>
+        <button type="button" class="utility-btn" id="downloadOfflineBtn">Download offline game</button>
+        <p class="update-status" id="installStatus" aria-live="polite">Install the app for an app-like icon and offline launch.</p>
         <button type="button" class="utility-btn" id="updateBtn">Check for updates</button>
         <button type="button" class="utility-btn danger" id="rollbackBtn">Restore previous version</button>
         <p class="update-status" id="updateStatus" aria-live="polite"></p>
@@ -538,7 +543,7 @@
     </div>
   </div>
   <script>
-const APP_VERSION = "1.10.0";
+const APP_VERSION = "1.11.0";
 const DIFFICULTIES = {
   easy: { speed: 0.78, spawn: 2.65, label: 'Easy' },
   normal: { speed: 1, spawn: 2.2, label: 'Normal' },
@@ -1143,6 +1148,54 @@ openModal(
 true
 );
 }
+let deferredInstallPrompt = null;
+window.addEventListener('beforeinstallprompt', event => {
+  event.preventDefault();
+  deferredInstallPrompt = event;
+  const button = document.getElementById('installAppBtn');
+  if (button) button.textContent = 'Install app';
+});
+window.addEventListener('appinstalled', () => {
+  deferredInstallPrompt = null;
+  const status = document.getElementById('installStatus');
+  if (status) status.textContent = 'Alchemist’s Shelf is installed. It can now be opened from your app list.';
+});
+async function installGameApp() {
+  const status = document.getElementById('installStatus');
+  const button = document.getElementById('installAppBtn');
+  if (deferredInstallPrompt) {
+    deferredInstallPrompt.prompt();
+    const choice = await deferredInstallPrompt.userChoice;
+    deferredInstallPrompt = null;
+    status.textContent = choice && choice.outcome === 'accepted'
+      ? 'Installation started. Look for Alchemist’s Shelf in your app list.'
+      : 'Installation was dismissed. You can try again or use your browser’s Install app option.';
+    return;
+  }
+  if (window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone) {
+    status.textContent = 'Alchemist’s Shelf is already installed.';
+    return;
+  }
+  status.textContent = /iphone|ipad|ipod/i.test(navigator.userAgent)
+    ? 'In Safari, tap Share, then Add to Home Screen.'
+    : 'If no install prompt appears, open your browser menu and choose Install app or Add to Home screen. Open the game online once first so offline files are cached.';
+}
+function downloadOfflineGame() {
+  const status = document.getElementById('installStatus');
+  const source = '<!DOCTYPE html>\\n' + document.documentElement.outerHTML;
+  const blob = new Blob([source], {type:'text/html;charset=utf-8'});
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = 'Alchemists-Shelf-Offline.html';
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1500);
+  status.textContent = 'Offline game file downloaded. Open Alchemists-Shelf-Offline.html in a browser to play without internet.';
+}
+document.getElementById('installAppBtn').addEventListener('click', installGameApp);
+document.getElementById('downloadOfflineBtn').addEventListener('click', downloadOfflineGame);
 async function checkForUpdates() {
 const updateBtn = document.getElementById('updateBtn');
 const status = document.getElementById('updateStatus');
