@@ -436,7 +436,7 @@
     <!-- Top Bar -->
     <div class="top-hud">
       <div class="hud-pill lvl-badge compact" id="levelDisplay">Lv. 1</div>
-      <div class="hud-pill compact">⭐ <span id="scoreDisplay">0</span></div>
+      <div class="hud-pill compact">⭐ <span id="scoreDisplay">0</span> · 🏆 <span id="highScoreDisplay">0</span></div>
       <div class="hud-pill compact">🪙 <span id="goldDisplay">150</span></div>
       <button type="button" class="top-action mode" id="modeBtn" onclick="showModeMenu()" aria-label="Game mode" title="Game mode">☷</button>
       <button type="button" class="top-action pause" id="pauseBtn" onclick="togglePause()" aria-label="Pause" title="Pause">Ⅱ</button>
@@ -454,6 +454,9 @@
       <button type="button" class="power-btn" id="power-brew" onclick="useAutoMatch()" hidden><span class="power-icon">✨</span><span>Brew 3</span><span class="cost-tag">55 🪙</span></button>
       <button type="button" class="power-btn" id="power-shuffle" onclick="useShuffle()" hidden><span class="power-icon">🌪️</span><span>Shuffle</span><span class="cost-tag">45 🪙</span></button>
       <button type="button" class="power-btn" id="power-honey" onclick="useHoney()" hidden><span class="power-icon">🍯</span><span>Honey</span><span class="cost-tag">40 🪙</span></button>
+<button type="button" class="power-btn" id="power-slowmo" onclick="useSlowmo()" hidden><span class="power-icon">⏳</span><span>Time Warp</span><span class="cost-tag">45 🪙</span></button>
+<button type="button" class="power-btn" id="power-goldrush" onclick="useGoldRush()" hidden><span class="power-icon">💰</span><span>Gold Rush</span><span class="cost-tag">50 🪙</span></button>
+<button type="button" class="power-btn" id="power-banish" onclick="useBanish()" hidden><span class="power-icon">🪄</span><span>Banish</span><span class="cost-tag">35 🪙</span></button>
       <button type="button" class="power-btn" id="power-manage" onclick="openPowerChoice(false)" hidden><span class="power-icon">＋</span><span>Choose</span><span class="cost-tag">Swap</span></button>
     </div>
     <div class="overlay mode-panel" id="powerChoiceOverlay" role="dialog" aria-modal="true" aria-labelledby="powerChoiceTitle">
@@ -510,7 +513,7 @@
     </div>
   </div>
   <script>
-const APP_VERSION = "1.7.0";
+const APP_VERSION = "1.8.0";
 const DIFFICULTIES = {
   easy: { speed: 0.78, spawn: 2.65, label: 'Easy' },
   normal: { speed: 1, spawn: 2.2, label: 'Normal' },
@@ -525,12 +528,17 @@ const POTION_TYPES = [
 { id: 'frost',  color: '#06b6d4', glow: '#67e8f9', shape: 'diamond' },
 { id: 'shadow', color: '#a855f7', glow: '#d8b4fe', shape: 'tall' },
 { id: 'fire',   color: '#f97316', glow: '#fdba74', shape: 'flask' },
-{ id: 'rose',   color: '#ec4899', glow: '#f9a8d4', shape: 'diamond' }
+{ id: 'rose', color: '#ec4899', glow: '#f9a8d4', shape: 'diamond' },
+...Array.from({length:50},(_,i)=>{const h=(i*47+19)%360;return{id:'arcane-'+(i+1),color:'hsl('+h+' 78% 54%)',glow:'hsl('+h+' 95% 82%)',shape:['round','tall','flask','diamond'][i%4]};})
 ];
 const ITEM_H = 54;
 const ITEM_GAP = 56;
-let level = 1;
-let gameMode = 'levels';
+let level=1;
+let gameMode='levels';
+const HIGH_SCORE_KEY='alchemistShelfHighScore';
+let highScore=(()=>{try{return Math.max(0,Number(localStorage.getItem(HIGH_SCORE_KEY))||0);}catch(_){return 0;}})();
+let nextPowerRewardLevel=8+Math.floor(Math.random()*4);
+let slowMoTimer=0,goldRushCharges=0;
 let difficulty = 'normal';
 let timeLimitSeconds = 300;
 let timeRemaining = 300;
@@ -556,7 +564,9 @@ let isPaused = false;
 let lastFrameTime = 0;
 let uidCounter = 1;
 let dragState = null;
-let tapSelected = null; // Fallback tap-to-select & tap-to-place
+let tapSelected=null;
+function saveHighScore(){if(score>highScore){highScore=score;try{localStorage.setItem(HIGH_SCORE_KEY,String(highScore));}catch(_){}}}
+function getActivePotionTypes(lvl){const a=POTION_TYPES.slice(0,8),n=Math.max(0,Math.floor(lvl/5)-1);for(let i=0;i<n;i++){const j=8+Math.floor(i/8);if(POTION_TYPES[j])a[i%8]=POTION_TYPES[j];}return a;}
 function getPotionSVG(typeId) {
   const p = POTION_TYPES.find(x => x.id === typeId);
   if (!p) return '';
@@ -595,16 +605,17 @@ document.getElementById('rightTrack').classList.remove('frozen');
 document.getElementById('leftTrack').classList.remove('honey-slow');
 document.getElementById('rightTrack').classList.remove('honey-slow');
 updateComboUI();
-const numTypes = Math.min(4 + Math.floor(lvl / 2), POTION_TYPES.length);
+const activePotions=getActivePotionTypes(lvl);
+const numTypes=Math.min(4+Math.floor(lvl/2),8);
 const tripletsPerType = 2 + Math.min(Math.floor(lvl / 2), 3);
 powerSlots = gameMode === 'levels' ? Math.min(4, 1 + Math.floor((lvl - 1) / 2)) : 3;
 if (!equippedPowers.length) equippedPowers = ['freeze'];
 if (equippedPowers.length > powerSlots) equippedPowers = equippedPowers.slice(0, powerSlots);
-setTimeout(() => { if (level === lvl && !gameEnded && equippedPowers.length < powerSlots) openPowerChoice(true); }, 350);
+if(gameMode==='levels'&&lvl>=nextPowerRewardLevel){nextPowerRewardLevel=lvl+7+Math.floor(Math.random()*4);setTimeout(()=>{if(level===lvl&&!gameEnded)openPowerChoice(true,true);},350);}else{setTimeout(()=>{if(level===lvl&&!gameEnded&&equippedPowers.length<powerSlots)openPowerChoice(true,false);},350);}
 let deck = [];
 for (let i = 0; i < numTypes; i++) {
 for (let t = 0; t < tripletsPerType * 3; t++) {
-deck.push(POTION_TYPES[i].id);
+deck.push(activePotions[i].id);
 }
 }
 for (let i = deck.length - 1; i > 0; i--) {
@@ -631,7 +642,7 @@ updateHUD();
 function refillEndlessDeck() {
   const typeCount = difficulty === 'easy' ? 4 : difficulty === 'normal' ? 5 : difficulty === 'hard' ? 6 : 8;
   const deck = [];
-  for (let i = 0; i < typeCount; i++) for (let n = 0; n < 3; n++) deck.push(POTION_TYPES[i].id);
+  for(let i=0;i<typeCount;i++)for(let n=0;n<3;n++)deck.push(getActivePotionTypes(level)[i].id);
   for (let i = deck.length - 1; i > 0; i--) {
     const j = Math.floor(Math.random() * (i + 1));
     [deck[i], deck[j]] = [deck[j], deck[i]];
@@ -762,7 +773,8 @@ if (honeyTimer > 0) {
   if (honeyTimer <= 0 && honeySide) { document.getElementById(honeySide + 'Track').classList.remove('honey-slow'); honeySide = null; }
 }
 {
-const baseSpeed = (gameMode === 'levels' ? 22 + level * 2.2 : 22) * getDifficultySettings().speed;
+if(slowMoTimer>0)slowMoTimer=Math.max(0,slowMoTimer-dt);
+const baseSpeed=(gameMode==='levels'?22+Math.min(level,30)*2.2:22)*getDifficultySettings().speed*(slowMoTimer>0?.48:1);
 // 1. LEFT TRACK: Scrolls UP
 const leftTrackEl = document.getElementById('leftTrack');
 const leftH = leftTrackEl.clientHeight || 420;
@@ -962,31 +974,15 @@ const now = Date.now();
 if (now - lastMatchTime < 6500) combo++;
 else combo = 1;
 lastMatchTime = now;
-const ptsEarned = 100 * combo;
-score += ptsEarned;
-gold += 5 * combo;
+const multiplier=goldRushCharges>0?3:1,ptsEarned=100*combo*multiplier;
+score+=ptsEarned;gold+=5*combo*multiplier;if(goldRushCharges>0)goldRushCharges--;
 updateComboUI();
 }
 }
 renderCabinet();
 updateHUD();
 const remaining = shelves.flat().filter(Boolean).length + conveyorItems.length + spawnDeck.length;
-if (gameMode === 'levels' && remaining === 0 && !gameEnded) {
-gameEnded = true;
-isPaused = true;
-gold += 30;
-setTimeout(() => {
-openModal(
-'Apothecary Cleared!',
-`Level ${level} complete! Total Score: ${score}. Earned +30 bonus gold.`, 
-'Next Level',
-() => {
-level++;
-initLevel(level);
-}
-);
-}, 350);
-}
+if(gameMode==='levels'&&remaining===0&&!gameEnded){gameEnded=true;isPaused=true;gold+=30;saveHighScore();setTimeout(()=>{if(level>=256)openModal('Grand Master Alchemist!',`You completed all 256 levels. Final score: ${score}. High score: ${highScore}.`,'Play again',()=>startGameMode('levels'));else openModal('Apothecary Cleared!',`Level ${level} complete! Total Score: ${score}. Earned +30 bonus gold.`,'Next Level',()=>{level++;initLevel(level);});},350);}
 }
 function spawnPoofEffect(x, y) {
 const ring = document.createElement('div');
@@ -1030,7 +1026,7 @@ const modeDisplay = gameMode === 'levels' ? `Lv. ${level}`
       return Math.floor(totalSeconds / 60) + ':' + String(totalSeconds % 60).padStart(2, '0');
     })();
 document.getElementById('levelDisplay').textContent = modeDisplay;
-document.getElementById('scoreDisplay').textContent = score;
+document.getElementById('scoreDisplay').textContent=score;saveHighScore();document.getElementById('highScoreDisplay').textContent=highScore;
 
 document.getElementById('goldDisplay').textContent = gold;
 if (typeof renderPowerBar === 'function') renderPowerBar();
@@ -1091,6 +1087,9 @@ for(const src of sources){if(!src.el)continue;const r=src.el.getBoundingClientRe
 setTimeout(()=>{for(const src of sources){if(src.kind==='shelf')shelves[src.c][src.s]=null;else{src.item.el.remove();conveyorItems=conveyorItems.filter(x=>x.uid!==src.item.uid);}}ghosts.forEach(g=>g.remove());score+=100*combo;gold+=8*combo;isPaused=false;checkMatches();updateHUD();},440);
 updateHUD();
 }
+function useSlowmo(){if(gold<45||isPaused||gameEnded||!equippedPowers.includes('slowmo')||slowMoTimer>0)return;gold-=45;slowMoTimer=8;updateHUD();}
+function useGoldRush(){if(gold<50||isPaused||gameEnded||!equippedPowers.includes('goldrush')||goldRushCharges>0)return;gold-=50;goldRushCharges=3;updateHUD();}
+function useBanish(){if(gold<35||isPaused||gameEnded||!equippedPowers.includes('banish')||!conveyorItems.length)return;gold-=35;const l=conveyorItems.filter(x=>x.side==='left'),r=conveyorItems.filter(x=>x.side==='right'),g=l.length>=r.length?l:r,t=g[g.length-1]||conveyorItems[conveyorItems.length-1];if(t){const q=t.el.getBoundingClientRect();spawnPoofEffect(q.left+q.width/2,q.top+q.height/2);t.el.remove();conveyorItems=conveyorItems.filter(x=>x.uid!==t.uid);score+=50;}updateHUD();}
 function useHoney() {
 if(gold<40||isPaused||gameEnded||!equippedPowers.includes('honey')||honeyTimer>0)return;
 gold-=40;
@@ -1102,22 +1101,23 @@ requestAnimationFrame(()=>{const r=track.getBoundingClientRect();jar.style.left=
 setTimeout(()=>{jar.style.transform='rotate(35deg) scale(.8)';},500);setTimeout(()=>jar.remove(),1200);updateHUD();
 }
 function renderPowerBar(){
- const costs={freeze:30,brew:55,shuffle:45,honey:40};
- for(const id of Object.keys(costs)){const b=document.getElementById('power-'+id);b.hidden=!equippedPowers.includes(id);b.disabled=gold<costs[id]||isPaused||gameEnded||(id==='brew'&&!hasBrewTriple())||(id==='freeze'&&freezeTimer>0)||(id==='honey'&&honeyTimer>0);}
+ const costs={freeze:30,brew:55,shuffle:45,honey:40,slowmo:45,goldrush:50,banish:35};
+ for(const id of Object.keys(costs)){const b=document.getElementById('power-'+id);b.hidden=!equippedPowers.includes(id);b.disabled=gold<costs[id]||isPaused||gameEnded||(id==='brew'&&!hasBrewTriple())||(id==='freeze'&&freezeTimer>0)||(id==='honey'&&honeyTimer>0)||(id==='slowmo'&&slowMoTimer>0)||(id==='goldrush'&&goldRushCharges>0)||(id==='banish'&&!conveyorItems.length);}
  document.getElementById('power-manage').hidden=(gameMode==='levels'&&level<3)||equippedPowers.length>=4;
 }
 function hasBrewTriple(){const counts={};shelves.flat().filter(Boolean).concat(conveyorItems.map(x=>x.typeId)).forEach(x=>counts[x]=(counts[x]||0)+1);return Object.values(counts).some(n=>n>=3);}
-function openPowerChoice(unlock=false){
+function openPowerChoice(unlock=false,milestone=false){
  if(isPaused||gameEnded)return;isPaused=true;
- const available=['freeze','brew','shuffle','honey'].filter(x=>!equippedPowers.includes(x));
- const labels={freeze:'❄️ Freeze — stop one belt for 6 seconds',brew:'✨ Brew 3 — combine three matching potions',shuffle:'🌪️ Shuffle — rearrange shelf potions',honey:'🍯 Honey — slow one belt for 6 seconds'};
+ const newPowers=['slowmo','goldrush','banish'],pool=['freeze','brew','shuffle','honey',...newPowers];
+ const available=(milestone?newPowers:pool).filter(x=>!equippedPowers.includes(x));
+ const labels={freeze:'❄️ Freeze — stop one belt for 6 seconds',brew:'✨ Brew 3 — combine three matching potions',shuffle:'🌪️ Shuffle — rearrange shelf potions',honey:'🍯 Honey — slow one belt for 6 seconds',slowmo:'⏳ Time Warp — slow both belts for 8 seconds',goldrush:'💰 Gold Rush — triple the next 3 match rewards',banish:'🪄 Banish — remove one conveyor potion'};
  const replaceField=document.getElementById('replacePowerField'),replace=document.getElementById('replacePowerSelect'),list=document.getElementById('powerChoiceList');
  replace.innerHTML=equippedPowers.map(x=>'<option value="'+x+'">'+x+'</option>').join('');
  replaceField.hidden=equippedPowers.length<powerSlots;
- document.getElementById('powerChoiceTitle').textContent=unlock?'New power-up slot!':'Manage power-ups';
- document.getElementById('powerChoiceText').textContent=equippedPowers.length<powerSlots?'Choose a power-up for your new slot.':'Choose a new power-up and replace one you own.';
+ document.getElementById('powerChoiceTitle').textContent=milestone?'New power-up discovery!':unlock?'New power-up slot!':'Manage power-ups';
+ document.getElementById('powerChoiceText').textContent=milestone?'Choose one of three newly discovered powers to replace one you already use.':equippedPowers.length<powerSlots?'Choose a power-up for your new slot.':'Choose a new power-up and replace one you own.';
  list.replaceChildren();
- available.forEach(id=>{const b=document.createElement('button');b.className='utility-btn';b.textContent=labels[id];b.onclick=()=>{if(equippedPowers.length>=powerSlots){const old=replace.value;equippedPowers=equippedPowers.map(x=>x===old?id:x);}else equippedPowers.push(id);document.getElementById('powerChoiceOverlay').style.display='none';isPaused=false;renderPowerBar();updateHUD();};list.appendChild(b);});
+ available.forEach(id=>{const b=document.createElement('button');b.className='utility-btn';b.textContent=labels[id];b.onclick=()=>{if(equippedPowers.includes(id))return;if(equippedPowers.length>=powerSlots){const old=replace.value;equippedPowers=equippedPowers.map(x=>x===old?id:x);}else equippedPowers.push(id);document.getElementById('powerChoiceOverlay').style.display='none';isPaused=false;renderPowerBar();updateHUD();};list.appendChild(b);});
  document.getElementById('powerChoiceCancel').onclick=()=>{document.getElementById('powerChoiceOverlay').style.display='none';isPaused=false;renderPowerBar();};
  document.getElementById('powerChoiceOverlay').style.display='flex';
 }
@@ -1190,7 +1190,8 @@ updateBtn.disabled = true;
 updateBtn.textContent = 'Checking…';
 status.textContent = 'Checking the latest published version…';
 try {
-const response = await fetch('./version.json?check=' + Date.now(), { cache: 'no-store' });
+const versionPath=window.location.pathname.includes('/previous/')?'../version.json':'./version.json';
+const response=await fetch(versionPath+'?check='+Date.now(),{cache:'no-store'});
 if (!response.ok) throw new Error('Version file not available yet');
 const latest = await response.json();
 if (!latest.version || !latest.url) throw new Error('Invalid version information');
@@ -1246,8 +1247,8 @@ callback();
 document.getElementById('modalOverlay').style.display = 'flex';
 }
 initLevel(level);
-isPaused = true;
-document.getElementById('modeOverlay').style.display = 'flex';
+isPaused=false;
+document.getElementById('modeOverlay').style.display='none';
 updateModeFields();
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', async () => {
