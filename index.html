@@ -542,7 +542,7 @@
     </div>
   </div>
   <script>
-const APP_VERSION = "1.13.0";
+const APP_VERSION = "1.13.1";
 const DIFFICULTIES = {
   easy: { speed: 0.78, spawn: 2.65, label: 'Easy' },
   normal: { speed: 1, spawn: 2.2, label: 'Normal' },
@@ -1187,6 +1187,18 @@ window.addEventListener('appinstalled', () => {
 });
 async function installGameApp() {
   const status = document.getElementById('installStatus');
+  // Android users receive the actual APK stored in this repository.
+  if (/android/i.test(navigator.userAgent)) {
+    status.textContent = 'Downloading the Android app… If prompted, allow your browser to download the APK. After it downloads, open it to install Alchemist’s Shelf.';
+    const apkLink = document.createElement('a');
+    apkLink.href = 'https://raw.githubusercontent.com/Phoenix7377/Alch-sort/main/app-release%20(2).apk';
+    apkLink.download = 'Alchemist-Shelf.apk';
+    apkLink.style.display = 'none';
+    document.body.appendChild(apkLink);
+    apkLink.click();
+    apkLink.remove();
+    return;
+  }
   if (window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone) {
     status.textContent = 'Alchemist’s Shelf is already installed.';
     return;
