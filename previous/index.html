@@ -33,9 +33,10 @@
       justify-content: center;
       height: 100dvh;
       overflow: hidden;
-      touch-action: none;
+      touch-action: auto;
     }
     .game-container {
+      touch-action: none;
       width: 100%;
       max-width: 460px;
       height: 100%;
@@ -90,9 +91,28 @@
       flex-shrink: 0;
       box-shadow: 0 2px 5px rgba(0,0,0,0.5);
     }
-    .info-btn:active {
-      transform: scale(0.92);
+    .info-btn:active, .top-action:active { transform: scale(0.92); }
+    .top-action {
+      min-width: 32px; height: 32px; padding: 0 8px;
+      border-radius: 18px; border: 1.5px solid #b47b56;
+      background: linear-gradient(180deg, #784b30, #4a2c1d);
+      color: var(--parchment); font-size: 0.72rem; font-weight: bold;
+      display: flex; align-items: center; justify-content: center;
+      cursor: pointer; flex-shrink: 0;
     }
+    .top-action.pause { min-width: 36px; font-size: 0.95rem; }
+    .top-hud button:focus-visible, .utility-btn:focus-visible, .action-btn:focus-visible {
+      outline: 3px solid #fde68a; outline-offset: 2px;
+    }
+    .mode-panel .modal { max-height: 90dvh; overflow-y: auto; }
+    .mode-field { display: grid; gap: 5px; text-align: left; margin: 12px 0; font-size: 0.84rem; }
+    .mode-field select, .mode-field input {
+      width: 100%; padding: 10px; border-radius: 8px;
+      border: 1px solid #b47b56; background: #1f110a; color: var(--parchment);
+      font: inherit; font-size: 1rem;
+    }
+    .mode-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 14px; }
+    .secondary-action { background: #68432d; color: var(--parchment); border: 1px solid #b47b56; }
 
     .combo-banner {
       text-align: center;
@@ -304,6 +324,7 @@
 
     /* MODAL OVERLAY */
     .overlay {
+      touch-action: pan-y;
       position: fixed;
       inset: 0;
       background: rgba(15, 8, 4, 0.88);
@@ -379,6 +400,13 @@
       color: rgba(254, 243, 199, 0.6);
       letter-spacing: 0.5px;
     }
+    @media (max-width: 380px) {
+      .top-hud { flex-wrap: wrap; row-gap: 4px; }
+      .hud-pill { padding: 3px 6px; font-size: 0.74rem; }
+      .top-action { height: 29px; min-width: 30px; padding: 0 6px; font-size: 0.68rem; }
+      .top-action.pause { min-width: 30px; }
+      .info-btn { width: 29px; height: 29px; }
+    }
     @media (max-height: 620px) {
       .game-container { padding: 4px; }
       .top-hud { padding: 4px 6px; }
@@ -401,7 +429,9 @@
       <div class="hud-pill">⭐ <span id="scoreDisplay">0</span></div>
       <div class="hud-pill">🧪 <span id="remainingDisplay">0</span></div>
       <div class="hud-pill">🪙 <span id="goldDisplay">150</span></div>
-      <button class="info-btn" onclick="showInfo()" aria-label="Game Info">i</button>
+      <button type="button" class="top-action" id="modeBtn" onclick="showModeMenu()" aria-label="Choose game mode">Mode</button>
+      <button type="button" class="top-action pause" id="pauseBtn" onclick="togglePause()" aria-label="Pause game">Ⅱ</button>
+      <button type="button" class="info-btn" onclick="showInfo()" aria-label="Game Info">i</button>
     </div>
 
     <div class="combo-banner" id="comboBanner">Combo x1</div>
@@ -416,6 +446,34 @@
       <button type="button" class="power-btn" onclick="useShuffle()"><span class="power-icon">🌪️</span><span>Shuffle</span><span class="cost-tag">40 🪙</span></button>
     </div>
   </div>
+  <div class="overlay mode-panel" id="modeOverlay" role="dialog" aria-modal="true" aria-labelledby="modeTitle">
+    <div class="modal">
+      <h2 id="modeTitle">Choose your game</h2>
+      <p>Pick a mode and set the challenge.</p>
+      <label class="mode-field">Game mode
+        <select id="modeSelect">
+          <option value="levels">Levels</option>
+          <option value="endless">Endless</option>
+          <option value="timed">Timed</option>
+        </select>
+      </label>
+      <label class="mode-field" id="difficultyField">Difficulty
+        <select id="difficultySelect">
+          <option value="easy">Easy</option>
+          <option value="normal" selected>Normal</option>
+          <option value="hard">Hard</option>
+          <option value="expert">Expert</option>
+        </select>
+      </label>
+      <label class="mode-field" id="durationField" hidden>Time limit (minutes)
+        <input id="durationInput" type="number" min="1" max="180" step="1" value="5" inputmode="numeric" />
+      </label>
+      <div class="mode-actions">
+        <button type="button" class="action-btn secondary-action" id="modeCancel">Cancel</button>
+        <button type="button" class="action-btn" id="modeStart">Start game</button>
+      </div>
+    </div>
+  </div>
   <div class="overlay" id="modalOverlay" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
     <div class="modal">
       <h2 id="modalTitle">Level Complete!</h2>
@@ -423,14 +481,20 @@
       <button type="button" class="action-btn" id="modalBtn">Next Level</button>
       <div class="modal-tools" id="modalTools" hidden>
         <button type="button" class="utility-btn" id="updateBtn">Check for updates</button>
-        <button type="button" class="utility-btn danger" id="rollbackBtn">Return to current version</button>
+        <button type="button" class="utility-btn danger" id="rollbackBtn">Restore previous version</button>
         <p class="update-status" id="updateStatus" aria-live="polite"></p>
       </div>
       <div class="version-print" id="modalVersion"></div>
     </div>
   </div>
   <script>
-const APP_VERSION = "1.5.0";
+const APP_VERSION = "1.6.0";
+const DIFFICULTIES = {
+  easy: { speed: 0.78, spawn: 2.65, label: 'Easy' },
+  normal: { speed: 1, spawn: 2.2, label: 'Normal' },
+  hard: { speed: 1.25, spawn: 1.8, label: 'Hard' },
+  expert: { speed: 1.5, spawn: 1.48, label: 'Expert' }
+};
 const POTION_TYPES = [
 { id: 'health', color: '#ef4444', glow: '#fca5a5', shape: 'round' },
 { id: 'mana',   color: '#3b82f6', glow: '#93c5fd', shape: 'tall' },
@@ -444,6 +508,12 @@ const POTION_TYPES = [
 const ITEM_H = 54;
 const ITEM_GAP = 56;
 let level = 1;
+let gameMode = 'levels';
+let difficulty = 'normal';
+let timeLimitSeconds = 300;
+let timeRemaining = 300;
+let lastTimerDisplay = -1;
+let gameEnded = false;
 let score = 0;
 let gold = 150;
 let combo = 1;
@@ -483,6 +553,7 @@ function getPotionSVG(typeId) {
 }
 function initLevel(lvl) {
 isPaused = false;
+gameEnded = false;
 combo = 1;
 lastMatchTime = 0;
 nextSpawnSide = 'left';
@@ -518,10 +589,22 @@ const candidateIndex = deck.findIndex(typeId => shelves[c].filter(x => x === typ
 if (candidateIndex >= 0) shelves[c][slot] = deck.splice(candidateIndex, 1)[0];
 }
 spawnDeck = deck;
+if (gameMode !== 'levels') { spawnDeck = []; refillEndlessDeck(); }
 spawnCooldown = 0.2;
 renderCabinet();
 updateHUD();
 }
+function refillEndlessDeck() {
+  const typeCount = difficulty === 'easy' ? 4 : difficulty === 'normal' ? 5 : difficulty === 'hard' ? 6 : 8;
+  const deck = [];
+  for (let i = 0; i < typeCount; i++) for (let n = 0; n < 3; n++) deck.push(POTION_TYPES[i].id);
+  for (let i = deck.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [deck[i], deck[j]] = [deck[j], deck[i]];
+  }
+  spawnDeck.push(...deck);
+}
+function getDifficultySettings() { return DIFFICULTIES[difficulty] || DIFFICULTIES.normal; }
 function renderCabinet() {
 const cabinet = document.getElementById('cabinet');
 cabinet.innerHTML = '';
@@ -565,7 +648,7 @@ item.el.classList.remove('selected-tap');
 });
 }
 function handleEmptySlotTap(targetCubby, targetSlotIdx) {
-if (isPaused || !tapSelected) return;
+if (isPaused || gameEnded || !tapSelected) return;
 if (shelves[targetCubby][targetSlotIdx] !== null) return;
 if (tapSelected.source === 'shelf') {
 shelves[tapSelected.cubbyIdx][tapSelected.slotIdx] = null;
@@ -581,6 +664,7 @@ updateHUD();
 }
 /* CONVEYOR LOOP: LEFT SCROLLS UP, RIGHT SCROLLS DOWN */
 function spawnConveyorPotion() {
+if (spawnDeck.length === 0 && gameMode !== 'levels') refillEndlessDeck();
 if (spawnDeck.length === 0) return;
 const side = nextSpawnSide;
 const trackEl = document.getElementById(side === 'left' ? 'leftTrack' : 'rightTrack');
@@ -624,7 +708,16 @@ function gameLoop(timestamp) {
 if (!lastFrameTime) lastFrameTime = timestamp;
 const dt = Math.min((timestamp - lastFrameTime) / 1000, 0.1);
 lastFrameTime = timestamp;
-if (!isPaused) {
+if (!isPaused && !gameEnded) {
+if (gameMode === 'timed') {
+  timeRemaining = Math.max(0, timeRemaining - dt);
+  const shownSecond = Math.ceil(timeRemaining);
+  if (shownSecond !== lastTimerDisplay) { lastTimerDisplay = shownSecond; updateHUD(); }
+  if (timeRemaining <= 0 && !gameEnded) {
+    gameEnded = true; isPaused = true;
+    openModal('Time is up!', 'Final score: ' + score + '. Your timed run is complete.', 'Play again', () => startGameMode('timed'));
+  }
+}
 if (freezeTimer > 0) {
 freezeTimer -= dt;
 if (freezeTimer <= 0) {
@@ -632,7 +725,7 @@ document.getElementById('leftTrack').classList.remove('frozen');
 document.getElementById('rightTrack').classList.remove('frozen');
 }
 } else {
-const speed = 22 + level * 2.2;
+const speed = (gameMode === 'levels' ? 22 + level * 2.2 : 22) * getDifficultySettings().speed;
 // 1. LEFT TRACK: Scrolls UP
 const leftTrackEl = document.getElementById('leftTrack');
 const leftH = leftTrackEl.clientHeight || 420;
@@ -673,7 +766,7 @@ triggerGameOver();
 spawnCooldown -= dt;
 if (spawnCooldown <= 0 && spawnDeck.length > 0) {
 spawnConveyorPotion();
-spawnCooldown = Math.max(1.1, 2.2 - level * 0.1);
+spawnCooldown = gameMode === 'levels' ? Math.max(1.1, 2.2 - level * 0.1) : getDifficultySettings().spawn;
 }
 }
 }
@@ -681,7 +774,7 @@ requestAnimationFrame(gameLoop);
 }
 /* DRAG AND DROP SYSTEM (WITH TAP FALLBACK) */
 function startDragFromShelf(e, cubbyIdx, slotIdx, typeId, sourceEl) {
-if (isPaused || dragState) return;
+if (isPaused || gameEnded || dragState) return;
 e.preventDefault();
 e.stopPropagation();
 sourceEl.classList.add('dragging-source');
@@ -699,7 +792,7 @@ moved: false
 };
 }
 function startDragFromConveyor(e, itemObj) {
-if (isPaused || dragState) return;
+if (isPaused || gameEnded || dragState) return;
 e.preventDefault();
 e.stopPropagation();
 itemObj.el.classList.add('dragging-source');
@@ -793,8 +886,20 @@ checkMatches();
 updateHUD();
 });
 function getSlotAtPoint(x, y) {
-const elements = document.elementsFromPoint(x, y);
-return elements.find(el => el.classList && el.classList.contains('slot'));
+  const elements = document.elementsFromPoint(x, y);
+  const direct = elements.find(el => el.classList && el.classList.contains('slot'));
+  if (direct && shelves[Number(direct.dataset.cubby)][Number(direct.dataset.slot)] === null) return direct;
+  const bounds = document.getElementById('cabinet').getBoundingClientRect();
+  if (x < bounds.left - 36 || x > bounds.right + 36 || y < bounds.top - 36 || y > bounds.bottom + 36) return direct || null;
+  let nearest = null, nearestDistance = 86;
+  document.querySelectorAll('.slot').forEach(slot => {
+    const c = Number(slot.dataset.cubby), s = Number(slot.dataset.slot);
+    if (shelves[c][s] !== null) return;
+    const rect = slot.getBoundingClientRect();
+    const distance = Math.hypot(x - rect.left - rect.width / 2, y - rect.top - rect.height / 2);
+    if (distance < nearestDistance) { nearestDistance = distance; nearest = slot; }
+  });
+  return nearest || direct || null;
 }
 /* MATCHING & POOF EFFECTS */
 function checkMatches() {
@@ -822,7 +927,8 @@ updateComboUI();
 renderCabinet();
 updateHUD();
 const remaining = shelves.flat().filter(Boolean).length + conveyorItems.length + spawnDeck.length;
-if (remaining === 0) {
+if (gameMode === 'levels' && remaining === 0 && !gameEnded) {
+gameEnded = true;
 isPaused = true;
 gold += 30;
 setTimeout(() => {
@@ -854,13 +960,14 @@ document.body.appendChild(pts);
 setTimeout(() => pts.remove(), 850);
 }
 function triggerGameOver() {
-if (isPaused) return;
+if (isPaused || gameEnded) return;
+gameEnded = true;
 isPaused = true;
 openModal(
 'Conveyor Overflowed!',
 'Too many potions stacked up on a side conveyor. Keep moving them onto the shelves to clear sets of 3!',
-'Retry Level',
-() => initLevel(level)
+gameMode === 'levels' ? 'Retry Level' : 'Restart run',
+() => gameMode === 'levels' ? initLevel(level) : startGameMode(gameMode)
 );
 }
 function updateComboUI() {
@@ -871,7 +978,13 @@ setTimeout(() => banner.classList.remove('combo-pop'), 200);
 }
 function updateHUD() {
 const remaining = shelves.flat().filter(Boolean).length + conveyorItems.length + spawnDeck.length;
-document.getElementById('levelDisplay').textContent = `Lv. ${level}`;
+const modeDisplay = gameMode === 'levels' ? `Lv. ${level}`
+  : gameMode === 'endless' ? '∞ ' + getDifficultySettings().label
+  : (() => {
+      const totalSeconds = Math.ceil(timeRemaining);
+      return Math.floor(totalSeconds / 60) + ':' + String(totalSeconds % 60).padStart(2, '0');
+    })();
+document.getElementById('levelDisplay').textContent = modeDisplay;
 document.getElementById('scoreDisplay').textContent = score;
 document.getElementById('remainingDisplay').textContent = remaining;
 document.getElementById('goldDisplay').textContent = gold;
@@ -944,6 +1057,55 @@ renderCabinet();
 checkMatches();
 updateHUD();
 }
+function togglePause() {
+  if (gameEnded) return;
+  if (!isPaused) {
+    isPaused = true;
+    openModal('Paused', 'Your game is paused. Resume when you are ready.', 'Resume', () => { isPaused = false; });
+  } else {
+    document.getElementById('modalOverlay').style.display = 'none';
+    isPaused = false;
+  }
+}
+function showModeMenu() {
+  if (gameEnded) return;
+  isPaused = true;
+  document.getElementById('modeSelect').value = gameMode;
+  document.getElementById('difficultySelect').value = difficulty;
+  document.getElementById('durationInput').value = Math.round(timeLimitSeconds / 60);
+  updateModeFields();
+  document.getElementById('modeOverlay').style.display = 'flex';
+}
+function updateModeFields() {
+  const mode = document.getElementById('modeSelect').value;
+  document.getElementById('difficultyField').hidden = mode === 'levels';
+  document.getElementById('durationField').hidden = mode !== 'timed';
+}
+function startGameMode(mode) {
+  gameMode = mode || document.getElementById('modeSelect').value;
+  difficulty = document.getElementById('difficultySelect').value || 'normal';
+  if (gameMode === 'timed') {
+    const minutes = Number(document.getElementById('durationInput').value);
+    if (!Number.isInteger(minutes) || minutes < 1 || minutes > 180) {
+      document.getElementById('durationInput').focus();
+      return;
+    }
+    timeLimitSeconds = minutes * 60;
+    timeRemaining = timeLimitSeconds;
+  } else if (gameMode === 'endless') timeRemaining = 0;
+  level = 1; score = 0; combo = 1; gold = 150;
+  gameEnded = false; isPaused = false; lastTimerDisplay = -1;
+  document.getElementById('modeOverlay').style.display = 'none';
+  document.getElementById('modalOverlay').style.display = 'none';
+  initLevel(level);
+  updateHUD();
+}
+document.getElementById('modeSelect').addEventListener('change', updateModeFields);
+document.getElementById('modeStart').addEventListener('click', () => startGameMode());
+document.getElementById('modeCancel').addEventListener('click', () => {
+  document.getElementById('modeOverlay').style.display = 'none';
+  isPaused = false;
+});
 function showInfo() {
 isPaused = true;
 openModal(
@@ -961,7 +1123,7 @@ updateBtn.disabled = true;
 updateBtn.textContent = 'Checking…';
 status.textContent = 'Checking the latest published version…';
 try {
-const response = await fetch('../version.json?check=' + Date.now(), { cache: 'no-store' });
+const response = await fetch('./version.json?check=' + Date.now(), { cache: 'no-store' });
 if (!response.ok) throw new Error('Version file not available yet');
 const latest = await response.json();
 if (!latest.version || !latest.url) throw new Error('Invalid version information');
@@ -989,8 +1151,8 @@ updateBtn.disabled = false;
 }
 }
 function restorePreviousVersion() {
-if (!window.confirm('Return to the current published game version?')) return;
-window.location.href = '../?return=' + Date.now();
+if (!window.confirm('Return to the saved previous game version?')) return;
+window.location.href = './previous/index.html?rollback=' + Date.now();
 }
 function openModal(title, text, btnText, callback, showVersion = false) {
 document.getElementById('modalTitle').textContent = title;
@@ -1017,6 +1179,20 @@ callback();
 document.getElementById('modalOverlay').style.display = 'flex';
 }
 initLevel(level);
+isPaused = true;
+document.getElementById('modeOverlay').style.display = 'flex';
+updateModeFields();
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', async () => {
+    try {
+      const registration = await navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' });
+      registration.update().catch(() => {});
+      document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'visible') registration.update().catch(() => {});
+      });
+    } catch (error) { console.warn('Offline support could not be registered:', error); }
+  });
+}
 requestAnimationFrame(gameLoop);
   </script>
 </body>
