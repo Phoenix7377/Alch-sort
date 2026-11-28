@@ -364,28 +364,27 @@
       <button class="info-btn" onclick="showInfo()" aria-label="Game Info">i</button>
     </div>
 
-Use code with caution.
-Combo x1
-❄️
-Freeze
-30 🪙
-
-
-✨
-Brew 3
-50 🪙
-
-
-🌪️
-Shuffle
-40 🪙
-
-
-Level Complete!
-All potions have been sorted.
-Next Level
-
-
+    <div class="combo-banner" id="comboBanner">Combo x1</div>
+    <main class="playfield" aria-label="Potion sorting game">
+      <div class="side-track" id="leftTrack" aria-label="Left conveyor"></div>
+      <section class="cabinet" id="cabinet" aria-label="Potion shelves"></section>
+      <div class="side-track" id="rightTrack" aria-label="Right conveyor"></div>
+    </main>
+    <div class="bottom-bar" aria-label="Power-ups">
+      <button type="button" class="power-btn" onclick="useFreeze()"><span class="power-icon">❄️</span><span>Freeze</span><span class="cost-tag">30 🪙</span></button>
+      <button type="button" class="power-btn" onclick="useAutoMatch()"><span class="power-icon">✨</span><span>Brew 3</span><span class="cost-tag">50 🪙</span></button>
+      <button type="button" class="power-btn" onclick="useShuffle()"><span class="power-icon">🌪️</span><span>Shuffle</span><span class="cost-tag">40 🪙</span></button>
+    </div>
+  </div>
+  <div class="overlay" id="modalOverlay" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+    <div class="modal">
+      <h2 id="modalTitle">Level Complete!</h2>
+      <p id="modalText">All potions have been sorted.</p>
+      <button type="button" class="action-btn" id="modalBtn">Next Level</button>
+      <div class="version-print" id="modalVersion"></div>
+    </div>
+  </div>
+  <script>
 const APP_VERSION = "Build v1.4";
 const POTION_TYPES = [
 { id: 'health', color: '#ef4444', glow: '#fca5a5', shape: 'round' },
@@ -416,23 +415,32 @@ let uidCounter = 1;
 let dragState = null;
 let tapSelected = null; // Fallback tap-to-select & tap-to-place
 function getPotionSVG(typeId) {
-const p = POTION_TYPES.find(x => x.id === typeId);
-if (!p) return '';
-let bodyPath = '';
-if (p.shape === 'round') {
-bodyPath = <circle cx="20" cy="25" r="12" fill="${p.color}" stroke="#fff" stroke-width="1.5"/>;
-} else if (p.shape === 'tall') {
-bodyPath = <rect x="12" y="13" width="16" height="24" rx="4" fill="${p.color}" stroke="#fff" stroke-width="1.5"/>;
-} else if (p.shape === 'flask') {
-bodyPath = <polygon points="20,12 32,35 8,35" fill="${p.color}" stroke="#fff" stroke-width="1.5" stroke-linejoin="round"/>;
-} else {
-bodyPath = <polygon points="20,11 32,24 20,37 8,24" fill="${p.color}" stroke="#fff" stroke-width="1.5" stroke-linejoin="round"/>;
-}
-return <svg width="36" height="44" viewBox="0 0 40 42"> <rect x="16" y="3" width="8" height="5" rx="1" fill="#b45309"/> <rect x="15" y="7" width="10" height="5" fill="#e2e8f0" opacity="0.85"/> ${bodyPath} <ellipse cx="16" cy="21" rx="2.5" ry="4" fill="${p.glow}" opacity="0.75" transform="rotate(-20 16 21)"/> </svg>;
+  const p = POTION_TYPES.find(x => x.id === typeId);
+  if (!p) return '';
+
+  let bodyPath = '';
+  if (p.shape === 'round') {
+    bodyPath = `<circle cx="20" cy="25" r="12" fill="${p.color}" stroke="#fff" stroke-width="1.5"/>`;
+  } else if (p.shape === 'tall') {
+    bodyPath = `<rect x="12" y="13" width="16" height="24" rx="4" fill="${p.color}" stroke="#fff" stroke-width="1.5"/>`;
+  } else if (p.shape === 'flask') {
+    bodyPath = `<polygon points="20,12 32,35 8,35" fill="${p.color}" stroke="#fff" stroke-width="1.5" stroke-linejoin="round"/>`;
+  } else {
+    bodyPath = `<polygon points="20,11 32,24 20,37 8,24" fill="${p.color}" stroke="#fff" stroke-width="1.5" stroke-linejoin="round"/>`;
+  }
+
+  return `<svg width="36" height="44" viewBox="0 0 40 42">
+    <rect x="16" y="3" width="8" height="5" rx="1" fill="#b45309"/>
+    <rect x="15" y="7" width="10" height="5" fill="#e2e8f0" opacity="0.85"/>
+    ${bodyPath}
+    <ellipse cx="16" cy="21" rx="2.5" ry="4" fill="${p.glow}" opacity="0.75" transform="rotate(-20 16 21)"/>
+  </svg>`;
 }
 function initLevel(lvl) {
 isPaused = false;
 combo = 1;
+lastMatchTime = 0;
+nextSpawnSide = 'left';
 freezeTimer = 0;
 tapSelected = null;
 conveyorItems = [];
@@ -564,7 +572,7 @@ side,
 y: startY,
 el
 };
-el.style.top = ${itemObj.y}px;
+el.style.top = `${itemObj.y}px`;
 el.addEventListener('pointerdown', (e) => startDragFromConveyor(e, itemObj));
 trackEl.appendChild(el);
 conveyorItems.push(itemObj);
@@ -595,7 +603,7 @@ const item = leftItems[idx];
 const minAllowedY = idx === 0 ? 6 : leftItems[idx - 1].y + ITEM_GAP;
 if (item.y > minAllowedY) {
 item.y = Math.max(minAllowedY, item.y - speed * dt);
-item.el.style.top = ${item.y}px;
+item.el.style.top = `${item.y}px`;
 }
 }
 const maxLeftCapacity = Math.floor((leftH - 8) / ITEM_GAP);
@@ -613,7 +621,7 @@ const item = rightItems[idx];
 const maxAllowedY = idx === 0 ? (rightH - ITEM_H - 6) : (rightItems[idx - 1].y - ITEM_GAP);
 if (item.y < maxAllowedY) {
 item.y = Math.min(maxAllowedY, item.y + speed * dt);
-item.el.style.top = ${item.y}px;
+item.el.style.top = `${item.y}px`;
 }
 }
 const maxRightCapacity = Math.floor((rightH - 8) / ITEM_GAP);
@@ -670,8 +678,8 @@ function createGhost(typeId, x, y) {
 const ghost = document.createElement('div');
 ghost.className = 'drag-ghost';
 ghost.innerHTML = getPotionSVG(typeId);
-ghost.style.left = ${x}px;
-ghost.style.top = ${y}px;
+ghost.style.left = `${x}px`;
+ghost.style.top = `${y}px`;
 document.body.appendChild(ghost);
 return ghost;
 }
@@ -680,8 +688,8 @@ if (!dragState) return;
 if (Math.hypot(e.clientX - dragState.startX, e.clientY - dragState.startY) > 6) {
 dragState.moved = true;
 }
-dragState.ghostEl.style.left = ${e.clientX}px;
-dragState.ghostEl.style.top = ${e.clientY}px;
+dragState.ghostEl.style.left = `${e.clientX}px`;
+dragState.ghostEl.style.top = `${e.clientY}px`;
 document.querySelectorAll('.slot.drop-hover').forEach(el => el.classList.remove('drop-hover'));
 const targetSlot = getSlotAtPoint(e.clientX, e.clientY);
 if (targetSlot) {
@@ -772,7 +780,7 @@ gold += 30;
 setTimeout(() => {
 openModal(
 'Apothecary Cleared!',
-Level ${level} complete! Total Score: ${score}. Earned +30 bonus gold.,
+`Level ${level} complete! Total Score: ${score}. Earned +30 bonus gold.`, 
 'Next Level',
 () => {
 level++;
@@ -785,15 +793,15 @@ initLevel(level);
 function spawnPoofEffect(x, y) {
 const ring = document.createElement('div');
 ring.className = 'poof-ring';
-ring.style.left = ${x}px;
-ring.style.top = ${y}px;
+ring.style.left = `${x}px`;
+ring.style.top = `${y}px`;
 document.body.appendChild(ring);
 setTimeout(() => ring.remove(), 500);
 const pts = document.createElement('div');
 pts.className = 'float-pts';
-pts.textContent = +${100 * combo};
-pts.style.left = ${x}px;
-pts.style.top = ${y}px;
+pts.textContent = `+${100 * combo}`;
+pts.style.left = `${x}px`;
+pts.style.top = `${y}px`;
 document.body.appendChild(pts);
 setTimeout(() => pts.remove(), 850);
 }
@@ -809,13 +817,13 @@ openModal(
 }
 function updateComboUI() {
 const banner = document.getElementById('comboBanner');
-banner.textContent = Combo x${combo};
+banner.textContent = `Combo x${combo}`;
 banner.classList.add('combo-pop');
 setTimeout(() => banner.classList.remove('combo-pop'), 200);
 }
 function updateHUD() {
 const remaining = shelves.flat().filter(Boolean).length + conveyorItems.length + spawnDeck.length;
-document.getElementById('levelDisplay').textContent = Lv. ${level};
+document.getElementById('levelDisplay').textContent = `Lv. ${level}`;
 document.getElementById('scoreDisplay').textContent = score;
 document.getElementById('remainingDisplay').textContent = remaining;
 document.getElementById('goldDisplay').textContent = gold;
@@ -913,9 +921,6 @@ document.getElementById('modalOverlay').style.display = 'flex';
 }
 initLevel(level);
 requestAnimationFrame(gameLoop);
-
-
-
-### Why GitHub Pages Delays Updates
-* **GitHub Actions Build Queue:** After saving `index.html`, GitHub runs a `pages build and deployment` workflow that takes ~45–90 seconds. Refreshing before that finishes loads the old version.
-* **Mobile Browser Cache:** Mobile Chrome/Safari caches HTML files even with meta tags. Opening `https://phoenix7377.github.io/your-repo-name/?v=1.4` (adding `?v=1.4` to the end of the URL) forces your browser to bypass its cache and download the newest version immediately.
+  </script>
+</body>
+</html>
