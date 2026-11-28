@@ -579,7 +579,6 @@ let honeySide = null;
 let honeyTimer = 0;
 let equippedPowers = ['freeze'];
 let powerSlots = 1;
-let spawnStallTimer = 0;
 let isPaused = false;
 let lastFrameTime = 0;
 let uidCounter = 1;
@@ -607,7 +606,7 @@ gameEnded = false;
 combo = 1;
 lastMatchTime = 0;
 nextSpawnSide = 'left';
-freezeTimer=0;frozenSide=null;honeyTimer=0;honeySide=null;spawnStallTimer=0;royalFavorTimer=0;conveyorMorphTimer=0;conveyorMorphSide=null;conveyorMorphType=null;lastMovedTypeId=null;
+freezeTimer=0;frozenSide=null;honeyTimer=0;honeySide=null;royalFavorTimer=0;conveyorMorphTimer=0;conveyorMorphSide=null;conveyorMorphType=null;lastMovedTypeId=null;
 tapSelected = null;
 conveyorItems = [];
 document.getElementById('leftTrack').innerHTML = '';
@@ -979,17 +978,6 @@ function completeLevel(){
 function checkLevelProgress(){if(gameMode==='levels'&&!gameEnded&&score-levelStartScore>=levelTargetScore)completeLevel();}
 function failLevel(reason){if(gameEnded)return;gameEnded=true;isPaused=true;saveHighScore();openModal('Level '+level+' failed',reason+' Score: '+(score-levelStartScore)+' / '+levelTargetScore+'.','Retry level',()=>resetCurrentLevel());}
 function resetCurrentLevel(){score=levelStartScore;gold=levelStartGold;gameEnded=false;isPaused=false;document.getElementById('modalOverlay').style.display='none';initLevel(level);updateHUD();}
-function triggerGameOver() {
-if (isPaused || gameEnded) return;
-gameEnded = true;
-isPaused = true;
-openModal(
-'Conveyor Overflowed!',
-'Too many potions stacked up on a side conveyor. Keep moving them onto the shelves to clear sets of 3!',
-gameMode === 'levels' ? 'Retry Level' : 'Restart run',
-() => gameMode === 'levels' ? initLevel(level) : startGameMode(gameMode)
-);
-}
 function updateComboUI(){const comboText=document.getElementById('comboText');if(comboText)comboText.textContent='Combo x'+combo;const banner=document.getElementById('comboBanner');banner.classList.add('combo-pop');setTimeout(()=>banner.classList.remove('combo-pop'),200);}
 function updateHUD() {
 const remaining = shelves.flat().filter(Boolean).length + conveyorItems.length + spawnDeck.length;
