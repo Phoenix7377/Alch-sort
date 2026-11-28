@@ -1104,7 +1104,7 @@ setTimeout(()=>{jar.style.transform='rotate(35deg) scale(.8)';},500);setTimeout(
 function renderPowerBar(){
  const costs={freeze:30,brew:55,shuffle:45,honey:40,slowmo:45,goldrush:50,banish:35};
  for(const id of Object.keys(costs)){const b=document.getElementById('power-'+id);b.hidden=!equippedPowers.includes(id);b.disabled=gold<costs[id]||isPaused||gameEnded||(id==='brew'&&!hasBrewTriple())||(id==='freeze'&&freezeTimer>0)||(id==='honey'&&honeyTimer>0)||(id==='slowmo'&&slowMoTimer>0)||(id==='goldrush'&&goldRushCharges>0)||(id==='banish'&&!conveyorItems.length);}
- document.getElementById('power-manage').hidden=(gameMode==='levels'&&level<3)||equippedPowers.length>=4;
+ document.getElementById('power-manage').hidden=(gameMode==='levels'&&level<3);
 }
 function hasBrewTriple(){const counts={};shelves.flat().filter(Boolean).concat(conveyorItems.map(x=>x.typeId)).forEach(x=>counts[x]=(counts[x]||0)+1);return Object.values(counts).some(n=>n>=3);}
 function openPowerChoice(unlock=false,milestone=false){
