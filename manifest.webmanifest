@@ -1,0 +1,19 @@
+{
+  "name": "Alchemist's Shelf",
+  "short_name": "Alchemist's Shelf",
+  "description": "A medieval relic-sorting puzzle game.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#171b1a",
+  "theme_color": "#29231d",
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
