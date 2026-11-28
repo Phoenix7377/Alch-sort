@@ -477,10 +477,9 @@
     <div class="bottom-bar" id="powerBar" aria-label="Power-ups">
       <button type="button" class="power-btn" id="power-freeze" onclick="useFreeze()" hidden><span class="power-icon">❄️</span><span>Freeze</span><span class="cost-tag">30 🪙</span></button>
       <button type="button" class="power-btn" id="power-brew" onclick="useAutoMatch()" hidden><span class="power-icon">✨</span><span>Brew 3</span><span class="cost-tag">55 🪙</span></button>
-      <button type="button" class="power-btn" id="power-shuffle" onclick="useShuffle()" hidden><span class="power-icon">🌪️</span><span>Shuffle</span><span class="cost-tag">45 🪙</span></button>
-      <button type="button" class="power-btn" id="power-honey" onclick="useHoney()" hidden><span class="power-icon">🍯</span><span>Honey</span><span class="cost-tag">40 🪙</span></button>
-<button type="button" class="power-btn" id="power-slowmo" onclick="useSlowmo()" hidden><span class="power-icon">⏳</span><span>Time Warp</span><span class="cost-tag">45 🪙</span></button>
-<button type="button" class="power-btn" id="power-goldrush" onclick="useGoldRush()" hidden><span class="power-icon">💰</span><span>Gold Rush</span><span class="cost-tag">50 🪙</span></button>
+            <button type="button" class="power-btn" id="power-honey" onclick="useHoney()" hidden><span class="power-icon">🍯</span><span>Honey</span><span class="cost-tag">40 🪙</span></button>
+<button type="button" class="power-btn" id="power-morph" onclick="useMimicry()" hidden><span class="power-icon">🦇</span><span>Mimicry</span><span class="cost-tag">55 🪙</span></button>
+<button type="button" class="power-btn" id="power-royal" onclick="useRoyalFavor()" hidden><span class="power-icon">👑</span><span>Royal Favor</span><span class="cost-tag">60 🪙</span></button>
 <button type="button" class="power-btn" id="power-banish" onclick="useBanish()" hidden><span class="power-icon">🪄</span><span>Banish</span><span class="cost-tag">35 🪙</span></button>
       <button type="button" class="power-btn" id="power-manage" onclick="openPowerChoice(false)" hidden><span class="power-icon">＋</span><span>Choose</span><span class="cost-tag">Swap</span></button>
     </div>
@@ -539,7 +538,7 @@
     </div>
   </div>
   <script>
-const APP_VERSION = "1.9.0";
+const APP_VERSION = "1.10.0";
 const DIFFICULTIES = {
   easy: { speed: 0.78, spawn: 2.65, label: 'Easy' },
   normal: { speed: 1, spawn: 2.2, label: 'Normal' },
@@ -550,7 +549,7 @@ const RELIC_KINDS=['bat','helmet','torch','candles','book','potion'];
 const RELIC_PALETTES=[['#65508f','#c4b5fd'],['#a7aeb8','#f1f5f9'],['#c66a28','#fbbf24'],['#d5b56b','#fff0b3'],['#713f2b','#d6a76c'],['#4f8a75','#a7f3d0'],['#3d4f8c','#a5b4fc'],['#8b5b39','#f2c078'],['#7b3f58','#f9a8d4'],['#526b4b','#bef264']];
 const POTION_TYPES=[
  ...RELIC_KINDS.map((kind,i)=>({id:kind,kind,color:RELIC_PALETTES[i][0],glow:RELIC_PALETTES[i][1]})),
- ...Array.from({length:50},(_,i)=>{const kind=RELIC_KINDS[i%6],palette=RELIC_PALETTES[(i+6)%RELIC_PALETTES.length];return{id:'relic-'+String(i+1).padStart(2,'0'),kind,color:palette[0],glow:palette[1]};})
+ ...Array.from({length:51},(_,i)=>{const kind=RELIC_KINDS[i%6],palette=RELIC_PALETTES[(i+6)%RELIC_PALETTES.length];return{id:'relic-'+String(i+1).padStart(2,'0'),kind,color:palette[0],glow:palette[1]};})
 ];
 const ITEM_H = 54;
 const ITEM_GAP = 56;
@@ -561,7 +560,7 @@ let highScore=(()=>{try{return Math.max(0,Number(localStorage.getItem(HIGH_SCORE
 let nextPowerRewardLevel=8+Math.floor(Math.random()*4);
 let newPowerUpsUnlocked=false;
 let levelTimeLimit=90,levelTimeRemaining=90,levelTargetScore=350,levelStartScore=0,levelStartGold=150,lastLevelSecond=-1;
-let slowMoTimer=0,goldRushCharges=0;
+let royalFavorTimer=0,conveyorMorphTimer=0,conveyorMorphSide=null,conveyorMorphType=null,lastMovedTypeId=null;
 let difficulty = 'normal';
 let timeLimitSeconds = 300;
 let timeRemaining = 300;
@@ -597,7 +596,7 @@ function getPotionSVG(typeId){
  case 'bat': art='<path d="M20 19 C16 12 11 12 7 7 L8 17 C3 15 2 19 3 26 C7 23 10 27 14 31 L20 26 L26 31 C30 27 33 23 37 26 C38 19 37 15 32 17 L33 7 C29 12 24 12 20 19Z" fill="'+c+'" stroke="'+a+'" stroke-width="1.7"/><ellipse cx="20" cy="23" rx="4" ry="7" fill="'+g+'"/><circle cx="18" cy="21" r="1" fill="'+d+'"/><circle cx="22" cy="21" r="1" fill="'+d+'"/>';break;
  case 'helmet': art='<path d="M7 29 V21 C7 12 13 6 20 6 C27 6 33 12 33 21 V29 H7Z" fill="'+c+'" stroke="'+a+'" stroke-width="2"/><path d="M20 7 V29 M8 22 H32 M12 14 L16 18 M28 14 L24 18" stroke="'+g+'" stroke-width="2" fill="none"/><path d="M5 29 H35 L32 34 H8Z" fill="'+d+'" stroke="'+a+'"/><path d="M20 4 L23 10 L20 14 L17 10Z" fill="'+a+'"/>';break;
  case 'torch': art='<path d="M14 17 H26 L23 38 H17Z" fill="'+c+'" stroke="'+a+'" stroke-width="1.6"/><path d="M20 4 C27 12 26 16 20 20 C14 16 13 11 20 4Z" fill="'+g+'" stroke="#f59e0b" stroke-width="1.5"/><path d="M20 10 C23 14 21 16 20 17 C17 15 18 13 20 10Z" fill="#fff4c2"/><path d="M13 18 H27" stroke="'+a+'" stroke-width="3"/>';break;
- case 'candles': art='<path d="M5 35 H35 L32 39 H8Z" fill="'+d+'" stroke="'+a+'"/><path d="M8 18 H15 V35 H8Z M17 11 H24 V35 H17Z M26 18 H33 V35 H26Z" fill="'+c+'" stroke="'+a+'" stroke-width="1.3"/><path d="M11.5 7 C15 12 14 15 11.5 16 C9 14 8 11 11.5 7Z M20.5 1 C24 7 23 9 20.5 10 C18 8 17 5 20.5 1Z M29.5 7 C33 12 32 15 29.5 16 C27 14 26 11 29.5 7Z" fill="'+g+'" stroke="#f59e0b"/>';break;
+ case 'candles': art='<path d="M5 35 Q20 32 35 35 L32 39 H8Z" fill="'+d+'" stroke="'+a+'" stroke-width="1.6"/><path d="M20 34 V13 M20 25 Q13 25 10 18 M20 25 Q27 25 30 18" fill="none" stroke="'+a+'" stroke-width="3" stroke-linecap="round"/><path d="M7 18 H13 V30 H7Z M17 8 H23 V30 H17Z M27 18 H33 V30 H27Z" fill="'+c+'" stroke="'+a+'" stroke-width="1.3"/><path d="M10 8 C14 13 13 16 10 17 C7 15 7 12 10 8Z M20 0 C24 6 23 8 20 9 C17 7 17 4 20 0Z M30 8 C34 13 33 16 30 17 C27 15 27 12 30 8Z" fill="'+g+'" stroke="#f59e0b"/>';break;
  case 'book': art='<path d="M5 9 Q13 5 20 11 Q27 5 35 9 V34 Q27 30 20 36 Q13 30 5 34Z" fill="'+c+'" stroke="'+a+'" stroke-width="1.8"/><path d="M20 11 V36 M9 14 Q14 12 17 15 M9 20 Q14 18 17 21 M23 15 Q28 12 31 14 M23 21 Q28 18 31 20" stroke="'+g+'" stroke-width="1.5" fill="none"/>';break;
  default: art='<path d="M15 5 H25 V12 L31 19 V35 Q31 39 27 39 H13 Q9 39 9 35 V19 L15 12Z" fill="'+c+'" stroke="'+a+'" stroke-width="1.8"/><path d="M15 5 H25 V12 H15Z" fill="'+d+'" stroke="'+a+'"/><path d="M11 25 Q20 21 29 25 V35 H11Z" fill="'+g+'" opacity=".9"/><path d="M15 3 H25" stroke="'+a+'" stroke-width="2.5"/>';
  }
@@ -605,7 +604,7 @@ function getPotionSVG(typeId){
 }
 function initLevel(lvl) {
 isPaused=false;
-levelStartScore=score;levelStartGold=gold;levelTimeRemaining=levelTimeLimit;levelTargetScore=350+(lvl-1)*8;lastLevelSecond=-1;
+levelStartScore=score;levelStartGold=gold;levelTimeRemaining=levelTimeLimit;levelTargetScore=300+40*(lvl-1)+6*(lvl-1)*(lvl-1);lastLevelSecond=-1;
 gameEnded = false;
 combo = 1;
 lastMatchTime = 0;
@@ -623,10 +622,11 @@ updateComboUI();
 const activePotions=getActivePotionTypes(lvl);
 const numTypes=Math.min(4+Math.floor(lvl/2),6);
 const tripletsPerType = 2 + Math.min(Math.floor(lvl / 2), 3);
-powerSlots = gameMode === 'levels' ? Math.min(4, 1 + Math.floor((lvl - 1) / 2)) : 3;
-if (!equippedPowers.length) equippedPowers = ['freeze'];
-if (equippedPowers.length > powerSlots) equippedPowers = equippedPowers.slice(0, powerSlots);
-if(gameMode==='levels'&&lvl>=nextPowerRewardLevel){newPowerUpsUnlocked=true;nextPowerRewardLevel=lvl+7+Math.floor(Math.random()*4);setTimeout(()=>{if(level===lvl&&!gameEnded)openPowerChoice(true,true);},350);}else{setTimeout(()=>{if(level===lvl&&!gameEnded&&equippedPowers.length<powerSlots)openPowerChoice(true,false);},350);}
+const previousPowerSlots=powerSlots;
+powerSlots=gameMode==='levels'?(lvl>=31?3:lvl>=11?2:1):3;
+if(!equippedPowers.length)equippedPowers=['freeze'];
+if(equippedPowers.length>powerSlots)equippedPowers=equippedPowers.slice(0,powerSlots);
+if(gameMode==='levels'&&powerSlots>previousPowerSlots&&lvl>1)setTimeout(()=>{if(level===lvl&&!gameEnded)openPowerChoice(true);},350);
 let deck = [];
 for (let i = 0; i < numTypes; i++) {
 for (let t = 0; t < tripletsPerType * 3; t++) {
@@ -716,8 +716,8 @@ shelves[tapSelected.cubbyIdx][tapSelected.slotIdx] = null;
 tapSelected.itemObj.el.remove();
 conveyorItems = conveyorItems.filter(x => x.uid !== tapSelected.itemObj.uid);
 }
-shelves[targetCubby][targetSlotIdx] = tapSelected.typeId;
-tapSelected = null;
+shelves[targetCubby][targetSlotIdx]=tapSelected.typeId;lastMovedTypeId=tapSelected.typeId;
+tapSelected=null;
 renderCabinet();
 checkMatches();
 updateHUD();
@@ -736,14 +736,13 @@ if(side==='left'){
  if(sideItems.some(item=>item.y<ITEM_H+ITEM_GAP)){nextSpawnSide='left';return false;}
  startY=0;
 }
-const typeId = spawnDeck.pop();
-const el = document.createElement('div');
+const deckTypeId=spawnDeck.pop(),transformed=conveyorMorphTimer>0&&conveyorMorphSide===side;
+const typeId=transformed?conveyorMorphType:deckTypeId;
+const el=document.createElement('div');
 el.className = 'conveyor-item';
 el.innerHTML = getPotionSVG(typeId);
 const itemObj = {
-uid: uidCounter++,
-typeId,
-side,
+uid:uidCounter++,typeId,originalTypeId:transformed?deckTypeId:null,side,
 y: startY,
 el
 };
@@ -772,7 +771,16 @@ function gameLoop(timestamp){
   }
   if(freezeTimer>0){freezeTimer-=dt;if(freezeTimer<=0&&frozenSide){document.getElementById(frozenSide+'Track').classList.remove('frozen');frozenSide=null;}}
   if(honeyTimer>0){honeyTimer-=dt;if(honeyTimer<=0&&honeySide){document.getElementById(honeySide+'Track').classList.remove('honey-slow');honeySide=null;}}
-  if(slowMoTimer>0)slowMoTimer=Math.max(0,slowMoTimer-dt);
+  if(royalFavorTimer>0)royalFavorTimer=Math.max(0,royalFavorTimer-dt);
+  if(conveyorMorphTimer>0){
+   conveyorMorphTimer=Math.max(0,conveyorMorphTimer-dt);
+   if(conveyorMorphTimer===0&&conveyorMorphSide){
+    for(const item of conveyorItems.filter(x=>x.side===conveyorMorphSide&&x.originalTypeId)){
+     item.typeId=item.originalTypeId;item.originalTypeId=null;item.el.innerHTML=getPotionSVG(item.typeId);
+    }
+    conveyorMorphSide=null;conveyorMorphType=null;renderCabinet();
+   }
+  }
   const baseSpeed=(gameMode==='levels'?25+(level-1)*.12:25)*getDifficultySettings().speed*(slowMoTimer>0?.48:1);
   const rightH=document.getElementById('rightTrack').clientHeight||420;
   for(const item of [...conveyorItems]){
@@ -891,9 +899,9 @@ shelves[dragState.cubbyIdx][dragState.slotIdx] = null;
 dragState.itemObj.el.remove();
 conveyorItems = conveyorItems.filter(x => x.uid !== dragState.itemObj.uid);
 }
-shelves[targetCubby][targetSlotIdx] = dragState.typeId;
-tapSelected = null;
-placed = true;
+shelves[targetCubby][targetSlotIdx]=dragState.typeId;lastMovedTypeId=dragState.typeId;
+tapSelected=null;
+placed=true;
 }
 }
 dragState.ghostEl.remove();
@@ -938,8 +946,8 @@ const now = Date.now();
 if (now - lastMatchTime < 6500) combo++;
 else combo = 1;
 lastMatchTime = now;
-const multiplier=goldRushCharges>0?3:1,ptsEarned=100*combo*multiplier;
-score+=ptsEarned;gold+=5*combo*multiplier;if(goldRushCharges>0)goldRushCharges--;
+const multiplier=royalFavorTimer>0?2:1,ptsEarned=100*combo*multiplier;
+score+=ptsEarned;gold+=5*combo*multiplier;
 updateComboUI();checkLevelProgress();
 }
 }
@@ -1012,30 +1020,6 @@ freezeTimer = 6;
 document.getElementById(frozenSide+'Track').classList.add('frozen');
 updateHUD();
 }
-function useShuffle() {
-if (gold < 45 || isPaused || gameEnded || !equippedPowers.includes('shuffle')) return;
-gold -= 45;
-tapSelected = null;
-let active = [];
-for (let c = 0; c < 8; c++) {
-for (let s = 0; s < 3; s++) {
-if (shelves[c][s]) active.push(shelves[c][s]);
-}
-}
-for (let i = active.length - 1; i > 0; i--) {
-const j = Math.floor(Math.random() * (i + 1));
-[active[i], active[j]] = [active[j], active[i]];
-}
-let idx = 0;
-for (let c = 0; c < 8; c++) {
-for (let s = 0; s < 3; s++) {
-if (shelves[c][s]) shelves[c][s] = active[idx++];
-}
-}
-renderCabinet();
-checkMatches();
-updateHUD();
-}
 function useAutoMatch() {
 if (gold < 55 || isPaused || gameEnded || !equippedPowers.includes('brew')) return;
 const allVisible = [
@@ -1058,9 +1042,21 @@ for(const src of sources){if(!src.el)continue;const r=src.el.getBoundingClientRe
 setTimeout(()=>{for(const src of sources){if(src.kind==='shelf')shelves[src.c][src.s]=null;else{src.item.el.remove();conveyorItems=conveyorItems.filter(x=>x.uid!==src.item.uid);}}ghosts.forEach(g=>g.remove());score+=100*combo;gold+=8*combo;isPaused=false;checkLevelProgress();checkMatches();updateHUD();},440);
 updateHUD();
 }
-function useSlowmo(){if(gold<45||isPaused||gameEnded||!equippedPowers.includes('slowmo')||slowMoTimer>0)return;gold-=45;slowMoTimer=8;updateHUD();}
-function useGoldRush(){if(gold<50||isPaused||gameEnded||!equippedPowers.includes('goldrush')||goldRushCharges>0)return;gold-=50;goldRushCharges=3;updateHUD();}
 function useBanish(){if(gold<35||isPaused||gameEnded||!equippedPowers.includes('banish')||!conveyorItems.length)return;gold-=35;const l=conveyorItems.filter(x=>x.side==='left'),r=conveyorItems.filter(x=>x.side==='right'),g=l.length>=r.length?l:r,t=g[g.length-1]||conveyorItems[conveyorItems.length-1];if(t){const q=t.el.getBoundingClientRect();spawnPoofEffect(q.left+q.width/2,q.top+q.height/2);t.el.remove();conveyorItems=conveyorItems.filter(x=>x.uid!==t.uid);score+=50;checkLevelProgress();}updateHUD();}
+function useMimicry(){
+ if(gold<55||isPaused||gameEnded||!equippedPowers.includes('morph')||!lastMovedTypeId||conveyorMorphTimer>0)return;
+ gold-=55;
+ const left=conveyorItems.filter(x=>x.side==='left'),right=conveyorItems.filter(x=>x.side==='right');
+ conveyorMorphSide=left.length>=right.length?'left':'right';conveyorMorphType=lastMovedTypeId;conveyorMorphTimer=5;
+ for(const item of conveyorItems.filter(x=>x.side===conveyorMorphSide)){item.originalTypeId=item.typeId;item.typeId=conveyorMorphType;item.el.innerHTML=getPotionSVG(item.typeId);}
+ updateHUD();
+}
+function useRoyalFavor(){
+ if(gold<60||isPaused||gameEnded||!equippedPowers.includes('royal')||royalFavorTimer>0)return;
+ gold-=60;royalFavorTimer=12;
+ if(gameMode==='levels')levelTimeRemaining+=15;else if(gameMode==='timed')timeRemaining+=15;
+ updateHUD();
+}
 function useHoney() {
 if(gold<40||isPaused||gameEnded||!equippedPowers.includes('honey')||honeyTimer>0)return;
 gold-=40;
@@ -1072,23 +1068,35 @@ requestAnimationFrame(()=>{const r=track.getBoundingClientRect();jar.style.left=
 setTimeout(()=>{jar.style.transform='rotate(35deg) scale(.8)';},500);setTimeout(()=>jar.remove(),1200);updateHUD();
 }
 function renderPowerBar(){
- const costs={freeze:30,brew:55,shuffle:45,honey:40,slowmo:45,goldrush:50,banish:35};
- for(const id of Object.keys(costs)){const b=document.getElementById('power-'+id);b.hidden=!equippedPowers.includes(id);b.disabled=gold<costs[id]||isPaused||gameEnded||(id==='brew'&&!hasBrewTriple())||(id==='freeze'&&freezeTimer>0)||(id==='honey'&&honeyTimer>0)||(id==='slowmo'&&slowMoTimer>0)||(id==='goldrush'&&goldRushCharges>0)||(id==='banish'&&!conveyorItems.length);}
- document.getElementById('power-manage').hidden=(gameMode==='levels'&&level<3);
+ const costs={freeze:30,brew:55,honey:40,banish:35,morph:55,royal:60};
+ for(const id of Object.keys(costs)){
+  const b=document.getElementById('power-'+id);if(!b)continue;
+  b.hidden=!equippedPowers.includes(id);
+  b.disabled=gold<costs[id]||isPaused||gameEnded||(id==='brew'&&!hasBrewTriple())||
+   (id==='freeze'&&freezeTimer>0)||(id==='honey'&&honeyTimer>0)||(id==='banish'&&!conveyorItems.length)||
+   (id==='morph'&&(!lastMovedTypeId||conveyorMorphTimer>0))||(id==='royal'&&royalFavorTimer>0);
+ }
+ document.getElementById('power-manage').hidden=false;
 }
 function hasBrewTriple(){const counts={};shelves.flat().filter(Boolean).concat(conveyorItems.map(x=>x.typeId)).forEach(x=>counts[x]=(counts[x]||0)+1);return Object.values(counts).some(n=>n>=3);}
-function openPowerChoice(unlock=false,milestone=false){
- if(isPaused||gameEnded)return;isPaused=true;
- const newPowers=['slowmo','goldrush','banish'],pool=['freeze','brew','shuffle','honey',...newPowers];
- const available=(milestone?newPowers:pool.filter(x=>!newPowers.includes(x)||newPowerUpsUnlocked)).filter(x=>!equippedPowers.includes(x));
- const labels={freeze:'❄️ Freeze — stop one belt for 6 seconds',brew:'✨ Brew 3 — combine three matching potions',shuffle:'🌪️ Shuffle — rearrange shelf potions',honey:'🍯 Honey — slow one belt for 6 seconds',slowmo:'⏳ Time Warp — slow both belts for 8 seconds',goldrush:'💰 Gold Rush — triple the next 3 match rewards',banish:'🪄 Banish — remove one conveyor potion'};
+function openPowerChoice(unlock=false){
+ if(isPaused||gameEnded)return;
+ isPaused=true;
+ const pool=['freeze','brew','honey','banish','morph','royal'];
+ const available=pool.filter(x=>!equippedPowers.includes(x));
+ const labels={freeze:'❄️ Freeze — stop the busier belt for 6 seconds',brew:'✨ Brew 3 — clear three matching relics',honey:'🍯 Honey — slow the busier belt for 6 seconds',banish:'🪄 Banish — remove one relic from a belt',morph:'🦇 Mimicry — turn one belt into your last moved relic for 5 seconds',royal:'👑 Royal Favor — double points for 12 seconds and add 15 seconds'};
  const replaceField=document.getElementById('replacePowerField'),replace=document.getElementById('replacePowerSelect'),list=document.getElementById('powerChoiceList');
- replace.innerHTML=equippedPowers.map(x=>'<option value="'+x+'">'+x+'</option>').join('');
- replaceField.hidden=!milestone&&equippedPowers.length<powerSlots;
- document.getElementById('powerChoiceTitle').textContent=milestone?'New power-up discovery!':unlock?'New power-up slot!':'Manage power-ups';
- document.getElementById('powerChoiceText').textContent=milestone?'Choose one of three newly discovered powers to replace one you already use.':equippedPowers.length<powerSlots?'Choose a power-up for your new slot.':'Choose a new power-up and replace one you own.';
+ replace.innerHTML=equippedPowers.map(x=>'<option value="'+x+'">'+labels[x].split(' — ')[0]+'</option>').join('');
+ replaceField.hidden=equippedPowers.length<powerSlots;
+ document.getElementById('powerChoiceTitle').textContent=unlock?'New power slot unlocked!':'Manage power-ups';
+ document.getElementById('powerChoiceText').textContent=equippedPowers.length<powerSlots?'Choose a power-up for your new slot.':'Choose a power-up to replace one you have equipped.';
  list.replaceChildren();
- available.forEach(id=>{const b=document.createElement('button');b.className='utility-btn';b.textContent=labels[id];b.onclick=()=>{if(equippedPowers.includes(id))return;if(milestone||equippedPowers.length>=powerSlots){const old=replace.value;equippedPowers=equippedPowers.map(x=>x===old?id:x);}else equippedPowers.push(id);document.getElementById('powerChoiceOverlay').style.display='none';isPaused=false;renderPowerBar();updateHUD();};list.appendChild(b);});
+ available.forEach(id=>{const button=document.createElement('button');button.className='utility-btn';button.textContent=labels[id];button.onclick=()=>{
+  if(equippedPowers.includes(id))return;
+  if(equippedPowers.length>=powerSlots){const old=replace.value;if(!old)return;equippedPowers=equippedPowers.map(x=>x===old?id:x);}
+  else equippedPowers.push(id);
+  document.getElementById('powerChoiceOverlay').style.display='none';isPaused=false;renderPowerBar();updateHUD();
+ };list.appendChild(button);});
  document.getElementById('powerChoiceCancel').onclick=()=>{document.getElementById('powerChoiceOverlay').style.display='none';isPaused=false;renderPowerBar();};
  document.getElementById('powerChoiceOverlay').style.display='flex';
 }
@@ -1123,7 +1131,7 @@ function startGameMode(mode) {
     timeLimitSeconds = minutes * 60;
     timeRemaining = timeLimitSeconds;
   } else if (gameMode === 'endless') timeRemaining = 0;
-  level=1;score=0;combo=1;gold=150;newPowerUpsUnlocked=false;nextPowerRewardLevel=8+Math.floor(Math.random()*4);slowMoTimer=0;goldRushCharges=0;levelTimeRemaining=levelTimeLimit;levelTargetScore=350;levelStartScore=0;levelStartGold=150;
+  level=1;score=0;combo=1;gold=150;newPowerUpsUnlocked=false;nextPowerRewardLevel=8+Math.floor(Math.random()*4);royalFavorTimer=0;conveyorMorphTimer=0;conveyorMorphSide=null;conveyorMorphType=null;lastMovedTypeId=null;levelTimeRemaining=levelTimeLimit;levelTargetScore=300;levelStartScore=0;levelStartGold=150;
   equippedPowers=['freeze'];powerSlots=1;
   gameEnded = false; isPaused = false; lastTimerDisplay = -1;
   document.getElementById('modeOverlay').style.display = 'none';
