@@ -51,7 +51,7 @@
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 4px;
+      gap: 3px;
       background: linear-gradient(180deg, #523221, #382014);
       border: 2px solid var(--shelf-highlight);
       border-radius: 14px;
@@ -62,9 +62,8 @@
       background: #1f110a;
       border: 1.5px solid #784b30;
       border-radius: 20px;
-      padding: 4px 9px;
-      font-weight: bold;
-      font-size: 0.84rem;
+      min-width:0; padding:4px 5px;
+      font-weight:bold; font-size:.72rem;
       display: flex;
       align-items: center;
       gap: 4px;
@@ -100,7 +99,18 @@
       display: flex; align-items: center; justify-content: center;
       cursor: pointer; flex-shrink: 0;
     }
-    .top-action.pause { min-width: 36px; font-size: 0.95rem; }
+    .top-action.pause { min-width:27px; font-size:.9rem; }
+    .top-action.mode { min-width:27px; }
+    .mode-field[hidden] { display:none !important; }
+    .power-btn[hidden] { display:none !important; }
+    .power-btn:disabled { opacity:.42; filter:grayscale(.7); cursor:not-allowed; }
+    .top-hud .hud-pill.compact { flex:1 1 auto; justify-content:center; }
+    .top-hud .top-action { flex:0 0 27px; padding:0; }
+    .brew-ghost { position:fixed;z-index:1100;pointer-events:none;width:40px;height:52px;display:flex;align-items:center;justify-content:center;transition:left .42s ease,top .42s ease,transform .42s ease,opacity .42s ease; }
+    .honey-jar { position:fixed;z-index:1100;pointer-events:none;font-size:34px;transition:left .48s ease,top .48s ease,transform .48s ease;filter:drop-shadow(0 4px 4px #000); }
+    .power-choice-list { display:grid;gap:8px;margin:12px 0; }
+    .side-track.honey-slow { border-color:#f59e0b;box-shadow:inset 0 0 16px rgba(245,158,11,.5); }
+    @media(max-width:420px){.top-hud{gap:2px;padding:5px 4px}.hud-pill{padding:3px 4px;font-size:.68rem}.top-hud .top-action{flex-basis:26px;min-width:26px;height:26px}.info-btn{width:26px;height:26px}}
     .top-hud button:focus-visible, .utility-btn:focus-visible, .action-btn:focus-visible {
       outline: 3px solid #fde68a; outline-offset: 2px;
     }
@@ -425,13 +435,12 @@
   <div class="game-container">
     <!-- Top Bar -->
     <div class="top-hud">
-      <div class="hud-pill lvl-badge" id="levelDisplay">Lv. 1</div>
-      <div class="hud-pill">⭐ <span id="scoreDisplay">0</span></div>
-      <div class="hud-pill">🧪 <span id="remainingDisplay">0</span></div>
-      <div class="hud-pill">🪙 <span id="goldDisplay">150</span></div>
-      <button type="button" class="top-action" id="modeBtn" onclick="showModeMenu()" aria-label="Choose game mode">Mode</button>
-      <button type="button" class="top-action pause" id="pauseBtn" onclick="togglePause()" aria-label="Pause game">Ⅱ</button>
-      <button type="button" class="info-btn" onclick="showInfo()" aria-label="Game Info">i</button>
+      <div class="hud-pill lvl-badge compact" id="levelDisplay">Lv. 1</div>
+      <div class="hud-pill compact">⭐ <span id="scoreDisplay">0</span></div>
+      <div class="hud-pill compact">🪙 <span id="goldDisplay">150</span></div>
+      <button type="button" class="top-action mode" id="modeBtn" onclick="showModeMenu()" aria-label="Game mode" title="Game mode">☷</button>
+      <button type="button" class="top-action pause" id="pauseBtn" onclick="togglePause()" aria-label="Pause" title="Pause">Ⅱ</button>
+      <button type="button" class="info-btn" onclick="showInfo()" aria-label="Game info" title="Info">i</button>
     </div>
 
     <div class="combo-banner" id="comboBanner">Combo x1</div>
@@ -440,10 +449,23 @@
       <section class="cabinet" id="cabinet" aria-label="Potion shelves"></section>
       <div class="side-track" id="rightTrack" aria-label="Right conveyor"></div>
     </main>
-    <div class="bottom-bar" aria-label="Power-ups">
-      <button type="button" class="power-btn" onclick="useFreeze()"><span class="power-icon">❄️</span><span>Freeze</span><span class="cost-tag">30 🪙</span></button>
-      <button type="button" class="power-btn" onclick="useAutoMatch()"><span class="power-icon">✨</span><span>Brew 3</span><span class="cost-tag">50 🪙</span></button>
-      <button type="button" class="power-btn" onclick="useShuffle()"><span class="power-icon">🌪️</span><span>Shuffle</span><span class="cost-tag">40 🪙</span></button>
+    <div class="bottom-bar" id="powerBar" aria-label="Power-ups">
+      <button type="button" class="power-btn" id="power-freeze" onclick="useFreeze()" hidden><span class="power-icon">❄️</span><span>Freeze</span><span class="cost-tag">30 🪙</span></button>
+      <button type="button" class="power-btn" id="power-brew" onclick="useAutoMatch()" hidden><span class="power-icon">✨</span><span>Brew 3</span><span class="cost-tag">55 🪙</span></button>
+      <button type="button" class="power-btn" id="power-shuffle" onclick="useShuffle()" hidden><span class="power-icon">🌪️</span><span>Shuffle</span><span class="cost-tag">45 🪙</span></button>
+      <button type="button" class="power-btn" id="power-honey" onclick="useHoney()" hidden><span class="power-icon">🍯</span><span>Honey</span><span class="cost-tag">40 🪙</span></button>
+      <button type="button" class="power-btn" id="power-manage" onclick="openPowerChoice(false)" hidden><span class="power-icon">＋</span><span>Choose</span><span class="cost-tag">Swap</span></button>
+    </div>
+    <div class="overlay mode-panel" id="powerChoiceOverlay" role="dialog" aria-modal="true" aria-labelledby="powerChoiceTitle">
+      <div class="modal">
+        <h2 id="powerChoiceTitle">Choose a power-up</h2>
+        <p id="powerChoiceText">Choose a new power-up for your shelf.</p>
+        <label class="mode-field" id="replacePowerField" hidden>Replace
+          <select id="replacePowerSelect"></select>
+        </label>
+        <div class="power-choice-list" id="powerChoiceList"></div>
+        <button type="button" class="action-btn secondary-action" id="powerChoiceCancel">Keep current powers</button>
+      </div>
     </div>
   </div>
   <div class="overlay mode-panel" id="modeOverlay" role="dialog" aria-modal="true" aria-labelledby="modeTitle">
@@ -488,7 +510,7 @@
     </div>
   </div>
   <script>
-const APP_VERSION = "1.6.0";
+const APP_VERSION = "1.7.0";
 const DIFFICULTIES = {
   easy: { speed: 0.78, spawn: 2.65, label: 'Easy' },
   normal: { speed: 1, spawn: 2.2, label: 'Normal' },
@@ -524,6 +546,12 @@ let spawnDeck = [];
 let nextSpawnSide = 'left';
 let spawnCooldown = 0;
 let freezeTimer = 0;
+let frozenSide = null;
+let honeySide = null;
+let honeyTimer = 0;
+let equippedPowers = ['freeze'];
+let powerSlots = 1;
+let spawnStallTimer = 0;
 let isPaused = false;
 let lastFrameTime = 0;
 let uidCounter = 1;
@@ -557,16 +585,22 @@ gameEnded = false;
 combo = 1;
 lastMatchTime = 0;
 nextSpawnSide = 'left';
-freezeTimer = 0;
+freezeTimer = 0; frozenSide = null; honeyTimer = 0; honeySide = null; spawnStallTimer = 0;
 tapSelected = null;
 conveyorItems = [];
 document.getElementById('leftTrack').innerHTML = '';
 document.getElementById('rightTrack').innerHTML = '';
 document.getElementById('leftTrack').classList.remove('frozen');
 document.getElementById('rightTrack').classList.remove('frozen');
+document.getElementById('leftTrack').classList.remove('honey-slow');
+document.getElementById('rightTrack').classList.remove('honey-slow');
 updateComboUI();
 const numTypes = Math.min(4 + Math.floor(lvl / 2), POTION_TYPES.length);
 const tripletsPerType = 2 + Math.min(Math.floor(lvl / 2), 3);
+powerSlots = gameMode === 'levels' ? Math.min(4, 1 + Math.floor((lvl - 1) / 2)) : 3;
+if (!equippedPowers.length) equippedPowers = ['freeze'];
+if (equippedPowers.length > powerSlots) equippedPowers = equippedPowers.slice(0, powerSlots);
+setTimeout(() => { if (level === lvl && !gameEnded && equippedPowers.length < powerSlots) openPowerChoice(true); }, 350);
 let deck = [];
 for (let i = 0; i < numTypes; i++) {
 for (let t = 0; t < tripletsPerType * 3; t++) {
@@ -665,7 +699,7 @@ updateHUD();
 /* CONVEYOR LOOP: LEFT SCROLLS UP, RIGHT SCROLLS DOWN */
 function spawnConveyorPotion() {
 if (spawnDeck.length === 0 && gameMode !== 'levels') refillEndlessDeck();
-if (spawnDeck.length === 0) return;
+if (spawnDeck.length === 0) return false;
 const side = nextSpawnSide;
 const trackEl = document.getElementById(side === 'left' ? 'leftTrack' : 'rightTrack');
 const trackHeight = trackEl.clientHeight || 420;
@@ -673,16 +707,16 @@ const sideItems = conveyorItems.filter(item => item.side === side);
 let startY = 0;
 if (side === 'left') {
 const lowestY = sideItems.reduce((max, item) => Math.max(max, item.y), 0);
-if (lowestY > trackHeight - (ITEM_H + 4)) {
+if (lowestY > trackHeight - ITEM_H - ITEM_GAP) {
 nextSpawnSide = 'right';
-return;
+return false;
 }
 startY = trackHeight - ITEM_H;
 } else {
 const highestY = sideItems.reduce((min, item) => Math.min(min, item.y), trackHeight);
 if (highestY < ITEM_H + 4) {
 nextSpawnSide = 'left';
-return;
+return false;
 }
 startY = 0;
 }
@@ -703,6 +737,7 @@ trackEl.appendChild(el);
 conveyorItems.push(itemObj);
 nextSpawnSide = side === 'left' ? 'right' : 'left';
 updateHUD();
+return true;
 }
 function gameLoop(timestamp) {
 if (!lastFrameTime) lastFrameTime = timestamp;
@@ -719,13 +754,15 @@ if (gameMode === 'timed') {
   }
 }
 if (freezeTimer > 0) {
-freezeTimer -= dt;
-if (freezeTimer <= 0) {
-document.getElementById('leftTrack').classList.remove('frozen');
-document.getElementById('rightTrack').classList.remove('frozen');
+  freezeTimer -= dt;
+  if (freezeTimer <= 0 && frozenSide) { document.getElementById(frozenSide + 'Track').classList.remove('frozen'); frozenSide = null; }
 }
-} else {
-const speed = (gameMode === 'levels' ? 22 + level * 2.2 : 22) * getDifficultySettings().speed;
+if (honeyTimer > 0) {
+  honeyTimer -= dt;
+  if (honeyTimer <= 0 && honeySide) { document.getElementById(honeySide + 'Track').classList.remove('honey-slow'); honeySide = null; }
+}
+{
+const baseSpeed = (gameMode === 'levels' ? 22 + level * 2.2 : 22) * getDifficultySettings().speed;
 // 1. LEFT TRACK: Scrolls UP
 const leftTrackEl = document.getElementById('leftTrack');
 const leftH = leftTrackEl.clientHeight || 420;
@@ -736,6 +773,7 @@ for (let idx = 0; idx < leftItems.length; idx++) {
 const item = leftItems[idx];
 const minAllowedY = idx === 0 ? 6 : leftItems[idx - 1].y + ITEM_GAP;
 if (item.y > minAllowedY) {
+const speed = baseSpeed * (frozenSide === 'left' ? 0 : honeySide === 'left' ? .52 : 1);
 item.y = Math.max(minAllowedY, item.y - speed * dt);
 item.el.style.top = `${item.y}px`;
 }
@@ -754,6 +792,7 @@ for (let idx = 0; idx < rightItems.length; idx++) {
 const item = rightItems[idx];
 const maxAllowedY = idx === 0 ? (rightH - ITEM_H - 6) : (rightItems[idx - 1].y - ITEM_GAP);
 if (item.y < maxAllowedY) {
+const speed = baseSpeed * (frozenSide === 'right' ? 0 : honeySide === 'right' ? .52 : 1);
 item.y = Math.min(maxAllowedY, item.y + speed * dt);
 item.el.style.top = `${item.y}px`;
 }
@@ -764,10 +803,15 @@ triggerGameOver();
 }
 // Spawn timer
 spawnCooldown -= dt;
-if (spawnCooldown <= 0 && spawnDeck.length > 0) {
-spawnConveyorPotion();
-spawnCooldown = gameMode === 'levels' ? Math.max(1.1, 2.2 - level * 0.1) : getDifficultySettings().spawn;
+if (spawnCooldown <= 0 && (spawnDeck.length > 0 || gameMode !== 'levels')) {
+  let spawned = spawnConveyorPotion();
+  if (!spawned) spawned = spawnConveyorPotion();
+  spawnCooldown = spawned ? (gameMode === 'levels' ? Math.max(1.1, 2.2 - level * .1) : getDifficultySettings().spawn) : .18;
 }
+if ((spawnDeck.length > 0 || gameMode !== 'levels') && conveyorItems.length === 0) {
+  spawnStallTimer += dt;
+  if (spawnStallTimer > .8) { spawnConveyorPotion(); spawnStallTimer = 0; }
+} else spawnStallTimer = 0;
 }
 }
 requestAnimationFrame(gameLoop);
@@ -978,6 +1022,7 @@ setTimeout(() => banner.classList.remove('combo-pop'), 200);
 }
 function updateHUD() {
 const remaining = shelves.flat().filter(Boolean).length + conveyorItems.length + spawnDeck.length;
+document.getElementById('remainingDisplay') && (document.getElementById('remainingDisplay').textContent=remaining);
 const modeDisplay = gameMode === 'levels' ? `Lv. ${level}`
   : gameMode === 'endless' ? '∞ ' + getDifficultySettings().label
   : (() => {
@@ -986,21 +1031,23 @@ const modeDisplay = gameMode === 'levels' ? `Lv. ${level}`
     })();
 document.getElementById('levelDisplay').textContent = modeDisplay;
 document.getElementById('scoreDisplay').textContent = score;
-document.getElementById('remainingDisplay').textContent = remaining;
+
 document.getElementById('goldDisplay').textContent = gold;
+if (typeof renderPowerBar === 'function') renderPowerBar();
 }
 /* POWER-UPS */
 function useFreeze() {
-if (gold < 30 || isPaused) return;
+if (gold < 30 || isPaused || gameEnded || !equippedPowers.includes('freeze') || freezeTimer > 0) return;
 gold -= 30;
-freezeTimer = 7;
-document.getElementById('leftTrack').classList.add('frozen');
-document.getElementById('rightTrack').classList.add('frozen');
+const leftCount=conveyorItems.filter(x=>x.side==='left').length, rightCount=conveyorItems.filter(x=>x.side==='right').length;
+frozenSide = leftCount >= rightCount ? 'left' : 'right';
+freezeTimer = 6;
+document.getElementById(frozenSide+'Track').classList.add('frozen');
 updateHUD();
 }
 function useShuffle() {
-if (gold < 40 || isPaused) return;
-gold -= 40;
+if (gold < 45 || isPaused || gameEnded || !equippedPowers.includes('shuffle')) return;
+gold -= 45;
 tapSelected = null;
 let active = [];
 for (let c = 0; c < 8; c++) {
@@ -1023,7 +1070,7 @@ checkMatches();
 updateHUD();
 }
 function useAutoMatch() {
-if (gold < 50 || isPaused) return;
+if (gold < 55 || isPaused || gameEnded || !equippedPowers.includes('brew')) return;
 const allVisible = [
 ...shelves.flat().filter(Boolean),
 ...conveyorItems.map(i => i.typeId)
@@ -1032,30 +1079,47 @@ const counts = {};
 allVisible.forEach(id => counts[id] = (counts[id] || 0) + 1);
 const targetId = Object.keys(counts).find(id => counts[id] >= 3);
 if (!targetId) return;
-gold -= 50;
+gold -= 55;
 tapSelected = null;
-let removed = 0;
-for (let c = 0; c < 8 && removed < 3; c++) {
-for (let s = 0; s < 3 && removed < 3; s++) {
-if (shelves[c][s] === targetId) {
-shelves[c][s] = null;
-removed++;
-}
-}
-}
-if (removed < 3) {
-for (let i = conveyorItems.length - 1; i >= 0 && removed < 3; i--) {
-if (conveyorItems[i].typeId === targetId) {
-conveyorItems[i].el.remove();
-conveyorItems.splice(i, 1);
-removed++;
-}
-}
-}
-score += 100 * combo;
-renderCabinet();
-checkMatches();
+isPaused = true;
+const sources=[];
+for(let c=0;c<8&&sources.length<3;c++)for(let s=0;s<3&&sources.length<3;s++)if(shelves[c][s]===targetId)sources.push({kind:'shelf',c,s,el:document.querySelectorAll('.cubby')[c]?.querySelectorAll('.slot')[s]?.firstElementChild});
+for(const item of conveyorItems)if(sources.length<3&&item.typeId===targetId)sources.push({kind:'belt',item,el:item.el});
+if(sources.length!==3){gold+=55;isPaused=false;return;}
+const ghosts=[],tx=window.innerWidth/2,ty=window.innerHeight/2;
+for(const src of sources){if(!src.el)continue;const r=src.el.getBoundingClientRect();const g=document.createElement('div');g.className='brew-ghost';g.innerHTML=getPotionSVG(targetId);g.style.left=r.left+'px';g.style.top=r.top+'px';document.body.appendChild(g);ghosts.push(g);requestAnimationFrame(()=>{g.style.left=tx+'px';g.style.top=ty+'px';g.style.transform='scale(.2) rotate(240deg)';g.style.opacity='0';});}
+setTimeout(()=>{for(const src of sources){if(src.kind==='shelf')shelves[src.c][src.s]=null;else{src.item.el.remove();conveyorItems=conveyorItems.filter(x=>x.uid!==src.item.uid);}}ghosts.forEach(g=>g.remove());score+=100*combo;gold+=8*combo;isPaused=false;checkMatches();updateHUD();},440);
 updateHUD();
+}
+function useHoney() {
+if(gold<40||isPaused||gameEnded||!equippedPowers.includes('honey')||honeyTimer>0)return;
+gold-=40;
+const leftCount=conveyorItems.filter(x=>x.side==='left').length,rightCount=conveyorItems.filter(x=>x.side==='right').length;
+honeySide=leftCount>=rightCount?'left':'right'; honeyTimer=6;
+const b=document.getElementById('power-honey').getBoundingClientRect(),track=document.getElementById(honeySide+'Track'),jar=document.createElement('div');
+jar.className='honey-jar';jar.textContent='🍯';jar.style.left=(b.left+b.width/2-17)+'px';jar.style.top=(b.top-8)+'px';document.body.appendChild(jar);track.classList.add('honey-slow');
+requestAnimationFrame(()=>{const r=track.getBoundingClientRect();jar.style.left=(r.left+r.width/2-17)+'px';jar.style.top=(r.top+20)+'px';jar.style.transform='rotate(-35deg)';});
+setTimeout(()=>{jar.style.transform='rotate(35deg) scale(.8)';},500);setTimeout(()=>jar.remove(),1200);updateHUD();
+}
+function renderPowerBar(){
+ const costs={freeze:30,brew:55,shuffle:45,honey:40};
+ for(const id of Object.keys(costs)){const b=document.getElementById('power-'+id);b.hidden=!equippedPowers.includes(id);b.disabled=gold<costs[id]||isPaused||gameEnded||(id==='brew'&&!hasBrewTriple())||(id==='freeze'&&freezeTimer>0)||(id==='honey'&&honeyTimer>0);}
+ document.getElementById('power-manage').hidden=(gameMode==='levels'&&level<3)||equippedPowers.length>=4;
+}
+function hasBrewTriple(){const counts={};shelves.flat().filter(Boolean).concat(conveyorItems.map(x=>x.typeId)).forEach(x=>counts[x]=(counts[x]||0)+1);return Object.values(counts).some(n=>n>=3);}
+function openPowerChoice(unlock=false){
+ if(isPaused||gameEnded)return;isPaused=true;
+ const available=['freeze','brew','shuffle','honey'].filter(x=>!equippedPowers.includes(x));
+ const labels={freeze:'❄️ Freeze — stop one belt for 6 seconds',brew:'✨ Brew 3 — combine three matching potions',shuffle:'🌪️ Shuffle — rearrange shelf potions',honey:'🍯 Honey — slow one belt for 6 seconds'};
+ const replaceField=document.getElementById('replacePowerField'),replace=document.getElementById('replacePowerSelect'),list=document.getElementById('powerChoiceList');
+ replace.innerHTML=equippedPowers.map(x=>'<option value="'+x+'">'+x+'</option>').join('');
+ replaceField.hidden=equippedPowers.length<powerSlots;
+ document.getElementById('powerChoiceTitle').textContent=unlock?'New power-up slot!':'Manage power-ups';
+ document.getElementById('powerChoiceText').textContent=equippedPowers.length<powerSlots?'Choose a power-up for your new slot.':'Choose a new power-up and replace one you own.';
+ list.replaceChildren();
+ available.forEach(id=>{const b=document.createElement('button');b.className='utility-btn';b.textContent=labels[id];b.onclick=()=>{if(equippedPowers.length>=powerSlots){const old=replace.value;equippedPowers=equippedPowers.map(x=>x===old?id:x);}else equippedPowers.push(id);document.getElementById('powerChoiceOverlay').style.display='none';isPaused=false;renderPowerBar();updateHUD();};list.appendChild(b);});
+ document.getElementById('powerChoiceCancel').onclick=()=>{document.getElementById('powerChoiceOverlay').style.display='none';isPaused=false;renderPowerBar();};
+ document.getElementById('powerChoiceOverlay').style.display='flex';
 }
 function togglePause() {
   if (gameEnded) return;
@@ -1083,7 +1147,7 @@ function updateModeFields() {
 }
 function startGameMode(mode) {
   gameMode = mode || document.getElementById('modeSelect').value;
-  difficulty = document.getElementById('difficultySelect').value || 'normal';
+  difficulty = gameMode === 'levels' ? 'normal' : (document.getElementById('difficultySelect').value || 'normal');
   if (gameMode === 'timed') {
     const minutes = Number(document.getElementById('durationInput').value);
     if (!Number.isInteger(minutes) || minutes < 1 || minutes > 180) {
@@ -1094,13 +1158,16 @@ function startGameMode(mode) {
     timeRemaining = timeLimitSeconds;
   } else if (gameMode === 'endless') timeRemaining = 0;
   level = 1; score = 0; combo = 1; gold = 150;
+  equippedPowers=['freeze']; powerSlots=1;
   gameEnded = false; isPaused = false; lastTimerDisplay = -1;
   document.getElementById('modeOverlay').style.display = 'none';
   document.getElementById('modalOverlay').style.display = 'none';
   initLevel(level);
-  updateHUD();
+  updateHUD(); renderPowerBar();
 }
 document.getElementById('modeSelect').addEventListener('change', updateModeFields);
+document.getElementById('durationField').hidden = true;
+document.getElementById('powerChoiceOverlay').style.display='none';
 document.getElementById('modeStart').addEventListener('click', () => startGameMode());
 document.getElementById('modeCancel').addEventListener('click', () => {
   document.getElementById('modeOverlay').style.display = 'none';
@@ -1123,7 +1190,7 @@ updateBtn.disabled = true;
 updateBtn.textContent = 'Checking…';
 status.textContent = 'Checking the latest published version…';
 try {
-const response = await fetch('../version.json?check=' + Date.now(), { cache: 'no-store' });
+const response = await fetch('./version.json?check=' + Date.now(), { cache: 'no-store' });
 if (!response.ok) throw new Error('Version file not available yet');
 const latest = await response.json();
 if (!latest.version || !latest.url) throw new Error('Invalid version information');
@@ -1152,7 +1219,7 @@ updateBtn.disabled = false;
 }
 function restorePreviousVersion() {
 if (!window.confirm('Return to the saved previous game version?')) return;
-window.location.href = '../?return=' + Date.now();
+window.location.href = './previous/index.html?rollback=' + Date.now();
 }
 function openModal(title, text, btnText, callback, showVersion = false) {
 document.getElementById('modalTitle').textContent = title;
