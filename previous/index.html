@@ -1,0 +1,926 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
+  <meta http-equiv="Pragma" content="no-cache" />
+  <meta http-equiv="Expires" content="0" />
+  <meta name="theme-color" content="#2c1a12" />
+  <title>Alchemist's Shelf</title>
+  <style>
+    :root {
+      --bg-wood: #3b2316;
+      --shelf-dark: #1d0f08;
+      --shelf-trim: #6e442b;
+      --shelf-highlight: #8c583a;
+      --gold: #fbbf24;
+      --parchment: #fef3c7;
+      --accent: #a855f7;
+    }
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-tap-highlight-color: transparent;
+      font-family: 'Georgia', serif;
+    }
+    body {
+      margin: 0;
+      background: radial-gradient(circle at center, #4a2c1d 0%, #1f110a 100%);
+      color: var(--parchment);
+      display: flex;
+      justify-content: center;
+      height: 100dvh;
+      overflow: hidden;
+      touch-action: none;
+    }
+    .game-container {
+      width: 100%;
+      max-width: 460px;
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: 8px 6px;
+    }
+
+    /* TOP HUD */
+    .top-hud {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 4px;
+      background: linear-gradient(180deg, #523221, #382014);
+      border: 2px solid var(--shelf-highlight);
+      border-radius: 14px;
+      padding: 6px 8px;
+      box-shadow: 0 4px 10px rgba(0,0,0,0.5);
+    }
+    .hud-pill {
+      background: #1f110a;
+      border: 1.5px solid #784b30;
+      border-radius: 20px;
+      padding: 4px 9px;
+      font-weight: bold;
+      font-size: 0.84rem;
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      white-space: nowrap;
+    }
+    .lvl-badge {
+      background: linear-gradient(180deg, #9333ea, #6b21a8);
+      border-color: #d8b4fe;
+      color: #fff;
+    }
+    .info-btn {
+      width: 32px;
+      height: 32px;
+      border-radius: 50%;
+      background: linear-gradient(180deg, #3b82f6, #1d4ed8);
+      border: 2px solid #93c5fd;
+      color: #fff;
+      font-weight: bold;
+      font-size: 1rem;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      flex-shrink: 0;
+      box-shadow: 0 2px 5px rgba(0,0,0,0.5);
+    }
+    .info-btn:active {
+      transform: scale(0.92);
+    }
+
+    .combo-banner {
+      text-align: center;
+      margin: 4px auto 2px;
+      background: linear-gradient(90deg, transparent, #78350f, transparent);
+      padding: 2px 24px;
+      font-size: 0.88rem;
+      font-weight: bold;
+      color: var(--gold);
+      letter-spacing: 1px;
+      transition: transform 0.15s ease;
+    }
+    .combo-pop {
+      transform: scale(1.25);
+      color: #fff;
+    }
+
+    /* MAIN PLAYFIELD WITH OPPOSING SCROLLING SIDE CONVEYORS */
+    .playfield {
+      flex: 1;
+      display: flex;
+      align-items: stretch;
+      justify-content: space-between;
+      gap: 6px;
+      overflow: hidden;
+      padding: 4px 0;
+    }
+    .side-track {
+      width: 52px;
+      background: var(--shelf-dark);
+      border: 2.5px solid var(--shelf-trim);
+      border-radius: 10px;
+      position: relative;
+      overflow: hidden;
+      box-shadow: inset 0 0 12px rgba(0,0,0,0.9);
+      transition: border-color 0.25s, box-shadow 0.25s;
+    }
+    .side-track.frozen {
+      border-color: #38bdf8;
+      box-shadow: inset 0 0 16px rgba(56, 189, 248, 0.55);
+    }
+    .conveyor-item {
+      position: absolute;
+      left: 2px;
+      width: 44px;
+      height: 54px;
+      background: linear-gradient(180deg, rgba(255,255,255,0.06), rgba(110,68,43,0.35));
+      border-bottom: 3px solid var(--shelf-highlight);
+      border-radius: 6px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: grab;
+      z-index: 3;
+      transition: transform 0.12s ease;
+    }
+    .conveyor-item.selected-tap {
+      outline: 2px solid var(--gold);
+      background: rgba(251, 191, 36, 0.2);
+      transform: scale(1.08);
+    }
+    .conveyor-item.dragging-source {
+      opacity: 0.25;
+    }
+
+    /* CENTER CABINET */
+    .cabinet {
+      flex: 1;
+      background: var(--bg-wood);
+      border: 4px solid var(--shelf-highlight);
+      border-radius: 12px;
+      padding: 7px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      box-shadow: 0 8px 20px rgba(0,0,0,0.7), inset 0 0 15px rgba(0,0,0,0.6);
+    }
+    .shelf-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 7px;
+      flex: 1;
+      margin-bottom: 7px;
+    }
+    .shelf-row:last-child {
+      margin-bottom: 0;
+    }
+    .cubby {
+      background: linear-gradient(180deg, #1b0e08 0%, #2e190f 85%, #7c4d32 86%, #593521 100%);
+      border: 2px solid #593521;
+      border-radius: 8px;
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      align-items: end;
+      padding: 4px 3px 8px;
+      position: relative;
+    }
+    .slot {
+      height: 100%;
+      display: flex;
+      align-items: flex-end;
+      justify-content: center;
+      border-radius: 6px;
+      transition: background 0.12s, box-shadow 0.12s;
+    }
+    .slot.drop-hover {
+      background: rgba(251, 191, 36, 0.28);
+      box-shadow: inset 0 0 8px rgba(251, 191, 36, 0.7);
+    }
+    .potion-wrap {
+      width: 40px;
+      height: 52px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: grab;
+      filter: drop-shadow(0 4px 4px rgba(0,0,0,0.65));
+      transition: transform 0.15s ease;
+    }
+    .potion-wrap.selected-tap {
+      transform: translateY(-8px) scale(1.15);
+      filter: drop-shadow(0 0 8px var(--gold));
+    }
+    .potion-wrap.dragging-source {
+      opacity: 0.25;
+    }
+
+    /* FLOATING DRAG GHOST */
+    .drag-ghost {
+      position: fixed;
+      pointer-events: none;
+      z-index: 999;
+      transform: translate(-50%, -50%) scale(1.22);
+      filter: drop-shadow(0 10px 12px rgba(0,0,0,0.8)) drop-shadow(0 0 10px #fbbf24);
+    }
+
+    /* POOF PARTICLES & FLOATING SCORE */
+    .poof-ring {
+      position: fixed;
+      width: 74px;
+      height: 74px;
+      border-radius: 50%;
+      background: radial-gradient(circle, #fff 0%, #fbbf24 45%, rgba(168,85,247,0) 75%);
+      pointer-events: none;
+      z-index: 900;
+      transform: translate(-50%, -50%) scale(0.2);
+      animation: poofBurst 0.45s ease-out forwards;
+    }
+    @keyframes poofBurst {
+      0% { transform: translate(-50%, -50%) scale(0.2); opacity: 1; }
+      60% { transform: translate(-50%, -50%) scale(1.4); opacity: 0.9; }
+      100% { transform: translate(-50%, -50%) scale(1.8); opacity: 0; }
+    }
+    .float-pts {
+      position: fixed;
+      color: #fef08a;
+      font-weight: bold;
+      font-size: 1.15rem;
+      text-shadow: 0 2px 6px #000;
+      pointer-events: none;
+      z-index: 950;
+      transform: translate(-50%, -50%);
+      animation: floatUp 0.8s ease-out forwards;
+    }
+    @keyframes floatUp {
+      0% { opacity: 1; transform: translate(-50%, -50%) scale(0.9); }
+      100% { opacity: 0; transform: translate(-50%, -140%) scale(1.2); }
+    }
+
+    /* BOTTOM POWERUPS */
+    .bottom-bar {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      background: linear-gradient(180deg, #523221, #382014);
+      border: 2px solid var(--shelf-highlight);
+      border-radius: 14px;
+      padding: 6px;
+    }
+    .power-btn {
+      background: linear-gradient(180deg, #784b30, #4a2c1d);
+      border: 2px solid #b47b56;
+      border-radius: 10px;
+      padding: 5px 4px;
+      color: var(--parchment);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      font-size: 0.75rem;
+      font-weight: bold;
+    }
+    .power-btn:active {
+      transform: scale(0.95);
+    }
+    .power-icon {
+      font-size: 1.2rem;
+      margin-bottom: 1px;
+    }
+    .cost-tag {
+      background: #1f110a;
+      color: var(--gold);
+      padding: 1px 7px;
+      border-radius: 8px;
+      font-size: 0.68rem;
+      margin-top: 2px;
+    }
+
+    /* MODAL OVERLAY */
+    .overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 8, 4, 0.88);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 1000;
+      padding: 20px;
+    }
+    .modal {
+      background: linear-gradient(180deg, #4a2c1d, #2b180f);
+      border: 3px solid var(--gold);
+      border-radius: 16px;
+      padding: 22px 20px 14px;
+      text-align: center;
+      max-width: 340px;
+      width: 100%;
+      box-shadow: 0 10px 30px rgba(0,0,0,0.8);
+    }
+    .modal h2 {
+      margin: 0 0 10px;
+      color: var(--gold);
+      font-size: 1.5rem;
+    }
+    .modal p {
+      font-size: 0.92rem;
+      line-height: 1.45;
+      margin-bottom: 18px;
+    }
+    .action-btn {
+      background: linear-gradient(180deg, #fbbf24, #d97706);
+      color: #1f110a;
+      border: none;
+      border-radius: 10px;
+      padding: 12px 24px;
+      font-size: 1rem;
+      font-weight: bold;
+      cursor: pointer;
+      width: 100%;
+    }
+    .version-print {
+      margin-top: 10px;
+      font-size: 0.68rem;
+      font-family: monospace;
+      color: rgba(254, 243, 199, 0.45);
+      letter-spacing: 0.5px;
+    }
+  </style>
+</head>
+<body>
+  <div class="game-container">
+    <!-- Top Bar -->
+    <div class="top-hud">
+      <div class="hud-pill lvl-badge" id="levelDisplay">Lv. 1</div>
+      <div class="hud-pill">⭐ <span id="scoreDisplay">0</span></div>
+      <div class="hud-pill">🧪 <span id="remainingDisplay">0</span></div>
+      <div class="hud-pill">🪙 <span id="goldDisplay">150</span></div>
+      <button class="info-btn" onclick="showInfo()" aria-label="Game Info">i</button>
+    </div>
+
+    <div class="combo-banner" id="comboBanner">Combo x1</div>
+    <main class="playfield" aria-label="Potion sorting game">
+      <div class="side-track" id="leftTrack" aria-label="Left conveyor"></div>
+      <section class="cabinet" id="cabinet" aria-label="Potion shelves"></section>
+      <div class="side-track" id="rightTrack" aria-label="Right conveyor"></div>
+    </main>
+    <div class="bottom-bar" aria-label="Power-ups">
+      <button type="button" class="power-btn" onclick="useFreeze()"><span class="power-icon">❄️</span><span>Freeze</span><span class="cost-tag">30 🪙</span></button>
+      <button type="button" class="power-btn" onclick="useAutoMatch()"><span class="power-icon">✨</span><span>Brew 3</span><span class="cost-tag">50 🪙</span></button>
+      <button type="button" class="power-btn" onclick="useShuffle()"><span class="power-icon">🌪️</span><span>Shuffle</span><span class="cost-tag">40 🪙</span></button>
+    </div>
+  </div>
+  <div class="overlay" id="modalOverlay" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+    <div class="modal">
+      <h2 id="modalTitle">Level Complete!</h2>
+      <p id="modalText">All potions have been sorted.</p>
+      <button type="button" class="action-btn" id="modalBtn">Next Level</button>
+      <div class="version-print" id="modalVersion"></div>
+    </div>
+  </div>
+  <script>
+const APP_VERSION = "Build v1.4";
+const POTION_TYPES = [
+{ id: 'health', color: '#ef4444', glow: '#fca5a5', shape: 'round' },
+{ id: 'mana',   color: '#3b82f6', glow: '#93c5fd', shape: 'tall' },
+{ id: 'venom',  color: '#22c55e', glow: '#86efac', shape: 'flask' },
+{ id: 'gold',   color: '#eab308', glow: '#fef08a', shape: 'round' },
+{ id: 'frost',  color: '#06b6d4', glow: '#67e8f9', shape: 'diamond' },
+{ id: 'shadow', color: '#a855f7', glow: '#d8b4fe', shape: 'tall' },
+{ id: 'fire',   color: '#f97316', glow: '#fdba74', shape: 'flask' },
+{ id: 'rose',   color: '#ec4899', glow: '#f9a8d4', shape: 'diamond' }
+];
+const ITEM_H = 54;
+const ITEM_GAP = 56;
+let level = 1;
+let score = 0;
+let gold = 150;
+let combo = 1;
+let lastMatchTime = 0;
+let shelves = [];
+let conveyorItems = [];
+let spawnDeck = [];
+let nextSpawnSide = 'left';
+let spawnCooldown = 0;
+let freezeTimer = 0;
+let isPaused = false;
+let lastFrameTime = 0;
+let uidCounter = 1;
+let dragState = null;
+let tapSelected = null; // Fallback tap-to-select & tap-to-place
+function getPotionSVG(typeId) {
+  const p = POTION_TYPES.find(x => x.id === typeId);
+  if (!p) return '';
+
+  let bodyPath = '';
+  if (p.shape === 'round') {
+    bodyPath = `<circle cx="20" cy="25" r="12" fill="${p.color}" stroke="#fff" stroke-width="1.5"/>`;
+  } else if (p.shape === 'tall') {
+    bodyPath = `<rect x="12" y="13" width="16" height="24" rx="4" fill="${p.color}" stroke="#fff" stroke-width="1.5"/>`;
+  } else if (p.shape === 'flask') {
+    bodyPath = `<polygon points="20,12 32,35 8,35" fill="${p.color}" stroke="#fff" stroke-width="1.5" stroke-linejoin="round"/>`;
+  } else {
+    bodyPath = `<polygon points="20,11 32,24 20,37 8,24" fill="${p.color}" stroke="#fff" stroke-width="1.5" stroke-linejoin="round"/>`;
+  }
+
+  return `<svg width="36" height="44" viewBox="0 0 40 42">
+    <rect x="16" y="3" width="8" height="5" rx="1" fill="#b45309"/>
+    <rect x="15" y="7" width="10" height="5" fill="#e2e8f0" opacity="0.85"/>
+    ${bodyPath}
+    <ellipse cx="16" cy="21" rx="2.5" ry="4" fill="${p.glow}" opacity="0.75" transform="rotate(-20 16 21)"/>
+  </svg>`;
+}
+function initLevel(lvl) {
+isPaused = false;
+combo = 1;
+lastMatchTime = 0;
+nextSpawnSide = 'left';
+freezeTimer = 0;
+tapSelected = null;
+conveyorItems = [];
+document.getElementById('leftTrack').innerHTML = '';
+document.getElementById('rightTrack').innerHTML = '';
+document.getElementById('leftTrack').classList.remove('frozen');
+document.getElementById('rightTrack').classList.remove('frozen');
+updateComboUI();
+const numTypes = Math.min(4 + Math.floor(lvl / 2), POTION_TYPES.length);
+const tripletsPerType = 2 + Math.min(Math.floor(lvl / 2), 3);
+let deck = [];
+for (let i = 0; i < numTypes; i++) {
+for (let t = 0; t < tripletsPerType * 3; t++) {
+deck.push(POTION_TYPES[i].id);
+}
+}
+for (let i = deck.length - 1; i > 0; i--) {
+const j = Math.floor(Math.random() * (i + 1));
+[deck[i], deck[j]] = [deck[j], deck[i]];
+}
+shelves = Array.from({ length: 8 }, () => [null, null, null]);
+let placed = 0;
+while (placed < 12 && deck.length > 0) {
+const c = Math.floor(Math.random() * 8);
+const s = Math.floor(Math.random() * 3);
+if (shelves[c][s] === null) {
+const candidate = deck.pop();
+if (shelves[c].filter(x => x === candidate).length < 2) {
+shelves[c][s] = candidate;
+placed++;
+} else {
+deck.unshift(candidate);
+}
+}
+}
+spawnDeck = deck;
+spawnCooldown = 0.2;
+renderCabinet();
+updateHUD();
+}
+function renderCabinet() {
+const cabinet = document.getElementById('cabinet');
+cabinet.innerHTML = '';
+for (let row = 0; row < 4; row++) {
+const rowDiv = document.createElement('div');
+rowDiv.className = 'shelf-row';
+for (let col = 0; col < 2; col++) {
+const cIdx = row * 2 + col;
+const cubbyDiv = document.createElement('div');
+cubbyDiv.className = 'cubby';
+for (let sIdx = 0; sIdx < 3; sIdx++) {
+const slotDiv = document.createElement('div');
+slotDiv.className = 'slot';
+slotDiv.dataset.cubby = cIdx;
+slotDiv.dataset.slot = sIdx;
+slotDiv.addEventListener('click', () => handleEmptySlotTap(cIdx, sIdx));
+const potionId = shelves[cIdx][sIdx];
+if (potionId) {
+const pWrap = document.createElement('div');
+pWrap.className = 'potion-wrap';
+if (tapSelected && tapSelected.source === 'shelf' && tapSelected.cubbyIdx === cIdx && tapSelected.slotIdx === sIdx) {
+pWrap.classList.add('selected-tap');
+}
+pWrap.innerHTML = getPotionSVG(potionId);
+pWrap.addEventListener('pointerdown', (e) => startDragFromShelf(e, cIdx, sIdx, potionId, pWrap));
+slotDiv.appendChild(pWrap);
+}
+cubbyDiv.appendChild(slotDiv);
+}
+rowDiv.appendChild(cubbyDiv);
+}
+cabinet.appendChild(rowDiv);
+}
+// Sync conveyor tap highlights
+conveyorItems.forEach(item => {
+if (tapSelected && tapSelected.source === 'conveyor' && tapSelected.itemObj.uid === item.uid) {
+item.el.classList.add('selected-tap');
+} else {
+item.el.classList.remove('selected-tap');
+}
+});
+}
+function handleEmptySlotTap(targetCubby, targetSlotIdx) {
+if (isPaused || !tapSelected) return;
+if (shelves[targetCubby][targetSlotIdx] !== null) return;
+if (tapSelected.source === 'shelf') {
+shelves[tapSelected.cubbyIdx][tapSelected.slotIdx] = null;
+} else if (tapSelected.source === 'conveyor') {
+tapSelected.itemObj.el.remove();
+conveyorItems = conveyorItems.filter(x => x.uid !== tapSelected.itemObj.uid);
+}
+shelves[targetCubby][targetSlotIdx] = tapSelected.typeId;
+tapSelected = null;
+renderCabinet();
+checkMatches();
+updateHUD();
+}
+/* CONVEYOR LOOP: LEFT SCROLLS UP, RIGHT SCROLLS DOWN */
+function spawnConveyorPotion() {
+if (spawnDeck.length === 0) return;
+const side = nextSpawnSide;
+const trackEl = document.getElementById(side === 'left' ? 'leftTrack' : 'rightTrack');
+const trackHeight = trackEl.clientHeight || 420;
+const sideItems = conveyorItems.filter(item => item.side === side);
+let startY = 0;
+if (side === 'left') {
+const lowestY = sideItems.reduce((max, item) => Math.max(max, item.y), 0);
+if (lowestY > trackHeight - (ITEM_H + 4)) {
+nextSpawnSide = 'right';
+return;
+}
+startY = trackHeight - ITEM_H;
+} else {
+const highestY = sideItems.reduce((min, item) => Math.min(min, item.y), trackHeight);
+if (highestY < ITEM_H + 4) {
+nextSpawnSide = 'left';
+return;
+}
+startY = 0;
+}
+const typeId = spawnDeck.pop();
+const el = document.createElement('div');
+el.className = 'conveyor-item';
+el.innerHTML = getPotionSVG(typeId);
+const itemObj = {
+uid: uidCounter++,
+typeId,
+side,
+y: startY,
+el
+};
+el.style.top = `${itemObj.y}px`;
+el.addEventListener('pointerdown', (e) => startDragFromConveyor(e, itemObj));
+trackEl.appendChild(el);
+conveyorItems.push(itemObj);
+nextSpawnSide = side === 'left' ? 'right' : 'left';
+updateHUD();
+}
+function gameLoop(timestamp) {
+if (!lastFrameTime) lastFrameTime = timestamp;
+const dt = Math.min((timestamp - lastFrameTime) / 1000, 0.1);
+lastFrameTime = timestamp;
+if (!isPaused) {
+if (freezeTimer > 0) {
+freezeTimer -= dt;
+if (freezeTimer <= 0) {
+document.getElementById('leftTrack').classList.remove('frozen');
+document.getElementById('rightTrack').classList.remove('frozen');
+}
+} else {
+const speed = 22 + level * 2.2;
+// 1. LEFT TRACK: Scrolls UP
+const leftTrackEl = document.getElementById('leftTrack');
+const leftH = leftTrackEl.clientHeight || 420;
+const leftItems = conveyorItems
+.filter(i => i.side === 'left')
+.sort((a, b) => a.y - b.y);
+for (let idx = 0; idx < leftItems.length; idx++) {
+const item = leftItems[idx];
+const minAllowedY = idx === 0 ? 6 : leftItems[idx - 1].y + ITEM_GAP;
+if (item.y > minAllowedY) {
+item.y = Math.max(minAllowedY, item.y - speed * dt);
+item.el.style.top = `${item.y}px`;
+}
+}
+const maxLeftCapacity = Math.floor((leftH - 8) / ITEM_GAP);
+if (leftItems.length >= maxLeftCapacity && leftItems[0] && leftItems[0].y <= 10 && spawnDeck.length > 0) {
+triggerGameOver();
+}
+// 2. RIGHT TRACK: Scrolls DOWN
+const rightTrackEl = document.getElementById('rightTrack');
+const rightH = rightTrackEl.clientHeight || 420;
+const rightItems = conveyorItems
+.filter(i => i.side === 'right')
+.sort((a, b) => b.y - a.y);
+for (let idx = 0; idx < rightItems.length; idx++) {
+const item = rightItems[idx];
+const maxAllowedY = idx === 0 ? (rightH - ITEM_H - 6) : (rightItems[idx - 1].y - ITEM_GAP);
+if (item.y < maxAllowedY) {
+item.y = Math.min(maxAllowedY, item.y + speed * dt);
+item.el.style.top = `${item.y}px`;
+}
+}
+const maxRightCapacity = Math.floor((rightH - 8) / ITEM_GAP);
+if (rightItems.length >= maxRightCapacity && rightItems[0] && rightItems[0].y >= (rightH - ITEM_H - 10) && spawnDeck.length > 0) {
+triggerGameOver();
+}
+// Spawn timer
+spawnCooldown -= dt;
+if (spawnCooldown <= 0 && spawnDeck.length > 0) {
+spawnConveyorPotion();
+spawnCooldown = Math.max(1.1, 2.2 - level * 0.1);
+}
+}
+}
+requestAnimationFrame(gameLoop);
+}
+/* DRAG AND DROP SYSTEM (WITH TAP FALLBACK) */
+function startDragFromShelf(e, cubbyIdx, slotIdx, typeId, sourceEl) {
+if (isPaused || dragState) return;
+e.preventDefault();
+e.stopPropagation();
+sourceEl.classList.add('dragging-source');
+const ghostEl = createGhost(typeId, e.clientX, e.clientY);
+dragState = {
+source: 'shelf',
+cubbyIdx,
+slotIdx,
+typeId,
+sourceEl,
+ghostEl,
+startX: e.clientX,
+startY: e.clientY,
+moved: false
+};
+}
+function startDragFromConveyor(e, itemObj) {
+if (isPaused || dragState) return;
+e.preventDefault();
+e.stopPropagation();
+itemObj.el.classList.add('dragging-source');
+const ghostEl = createGhost(itemObj.typeId, e.clientX, e.clientY);
+dragState = {
+source: 'conveyor',
+itemObj,
+typeId: itemObj.typeId,
+sourceEl: itemObj.el,
+ghostEl,
+startX: e.clientX,
+startY: e.clientY,
+moved: false
+};
+}
+function createGhost(typeId, x, y) {
+const ghost = document.createElement('div');
+ghost.className = 'drag-ghost';
+ghost.innerHTML = getPotionSVG(typeId);
+ghost.style.left = `${x}px`;
+ghost.style.top = `${y}px`;
+document.body.appendChild(ghost);
+return ghost;
+}
+window.addEventListener('pointermove', (e) => {
+if (!dragState) return;
+if (Math.hypot(e.clientX - dragState.startX, e.clientY - dragState.startY) > 6) {
+dragState.moved = true;
+}
+dragState.ghostEl.style.left = `${e.clientX}px`;
+dragState.ghostEl.style.top = `${e.clientY}px`;
+document.querySelectorAll('.slot.drop-hover').forEach(el => el.classList.remove('drop-hover'));
+const targetSlot = getSlotAtPoint(e.clientX, e.clientY);
+if (targetSlot) {
+const c = Number(targetSlot.dataset.cubby);
+const s = Number(targetSlot.dataset.slot);
+if (shelves[c][s] === null) {
+targetSlot.classList.add('drop-hover');
+}
+}
+});
+window.addEventListener('pointerup', (e) => {
+if (!dragState) return;
+document.querySelectorAll('.slot.drop-hover').forEach(el => el.classList.remove('drop-hover'));
+const targetSlot = getSlotAtPoint(e.clientX, e.clientY);
+let placed = false;
+if (!dragState.moved) {
+// Treat as a tap selection toggle
+if (dragState.source === 'shelf') {
+if (tapSelected && tapSelected.source === 'shelf' && tapSelected.cubbyIdx === dragState.cubbyIdx && tapSelected.slotIdx === dragState.slotIdx) {
+tapSelected = null;
+} else {
+tapSelected = { source: 'shelf', cubbyIdx: dragState.cubbyIdx, slotIdx: dragState.slotIdx, typeId: dragState.typeId };
+}
+} else {
+if (tapSelected && tapSelected.source === 'conveyor' && tapSelected.itemObj.uid === dragState.itemObj.uid) {
+tapSelected = null;
+} else {
+tapSelected = { source: 'conveyor', itemObj: dragState.itemObj, typeId: dragState.typeId };
+}
+}
+} else if (targetSlot) {
+const targetCubby = Number(targetSlot.dataset.cubby);
+const targetSlotIdx = Number(targetSlot.dataset.slot);
+if (shelves[targetCubby][targetSlotIdx] === null) {
+if (dragState.source === 'shelf') {
+shelves[dragState.cubbyIdx][dragState.slotIdx] = null;
+} else if (dragState.source === 'conveyor') {
+dragState.itemObj.el.remove();
+conveyorItems = conveyorItems.filter(x => x.uid !== dragState.itemObj.uid);
+}
+shelves[targetCubby][targetSlotIdx] = dragState.typeId;
+tapSelected = null;
+placed = true;
+}
+}
+dragState.ghostEl.remove();
+if (dragState.sourceEl) dragState.sourceEl.classList.remove('dragging-source');
+dragState = null;
+renderCabinet();
+if (placed) {
+checkMatches();
+}
+updateHUD();
+});
+function getSlotAtPoint(x, y) {
+const elements = document.elementsFromPoint(x, y);
+return elements.find(el => el.classList && el.classList.contains('slot'));
+}
+/* MATCHING & POOF EFFECTS */
+function checkMatches() {
+const cubbyEls = document.querySelectorAll('.cubby');
+for (let c = 0; c < 8; c++) {
+const items = shelves[c];
+if (items[0] && items[0] === items[1] && items[1] === items[2]) {
+if (cubbyEls[c]) {
+const rect = cubbyEls[c].getBoundingClientRect();
+const cx = rect.left + rect.width / 2;
+const cy = rect.top + rect.height / 2;
+spawnPoofEffect(cx, cy);
+}
+shelves[c] = [null, null, null];
+const now = Date.now();
+if (now - lastMatchTime < 6500) combo++;
+else combo = 1;
+lastMatchTime = now;
+const ptsEarned = 100 * combo;
+score += ptsEarned;
+gold += 5 * combo;
+updateComboUI();
+}
+}
+renderCabinet();
+updateHUD();
+const remaining = shelves.flat().filter(Boolean).length + conveyorItems.length + spawnDeck.length;
+if (remaining === 0) {
+isPaused = true;
+gold += 30;
+setTimeout(() => {
+openModal(
+'Apothecary Cleared!',
+`Level ${level} complete! Total Score: ${score}. Earned +30 bonus gold.`, 
+'Next Level',
+() => {
+level++;
+initLevel(level);
+}
+);
+}, 350);
+}
+}
+function spawnPoofEffect(x, y) {
+const ring = document.createElement('div');
+ring.className = 'poof-ring';
+ring.style.left = `${x}px`;
+ring.style.top = `${y}px`;
+document.body.appendChild(ring);
+setTimeout(() => ring.remove(), 500);
+const pts = document.createElement('div');
+pts.className = 'float-pts';
+pts.textContent = `+${100 * combo}`;
+pts.style.left = `${x}px`;
+pts.style.top = `${y}px`;
+document.body.appendChild(pts);
+setTimeout(() => pts.remove(), 850);
+}
+function triggerGameOver() {
+if (isPaused) return;
+isPaused = true;
+openModal(
+'Conveyor Overflowed!',
+'Too many potions stacked up on a side conveyor. Keep moving them onto the shelves to clear sets of 3!',
+'Retry Level',
+() => initLevel(level)
+);
+}
+function updateComboUI() {
+const banner = document.getElementById('comboBanner');
+banner.textContent = `Combo x${combo}`;
+banner.classList.add('combo-pop');
+setTimeout(() => banner.classList.remove('combo-pop'), 200);
+}
+function updateHUD() {
+const remaining = shelves.flat().filter(Boolean).length + conveyorItems.length + spawnDeck.length;
+document.getElementById('levelDisplay').textContent = `Lv. ${level}`;
+document.getElementById('scoreDisplay').textContent = score;
+document.getElementById('remainingDisplay').textContent = remaining;
+document.getElementById('goldDisplay').textContent = gold;
+}
+/* POWER-UPS */
+function useFreeze() {
+if (gold < 30 || isPaused) return;
+gold -= 30;
+freezeTimer = 7;
+document.getElementById('leftTrack').classList.add('frozen');
+document.getElementById('rightTrack').classList.add('frozen');
+updateHUD();
+}
+function useShuffle() {
+if (gold < 40 || isPaused) return;
+gold -= 40;
+tapSelected = null;
+let active = [];
+for (let c = 0; c < 8; c++) {
+for (let s = 0; s < 3; s++) {
+if (shelves[c][s]) active.push(shelves[c][s]);
+}
+}
+for (let i = active.length - 1; i > 0; i--) {
+const j = Math.floor(Math.random() * (i + 1));
+[active[i], active[j]] = [active[j], active[i]];
+}
+let idx = 0;
+for (let c = 0; c < 8; c++) {
+for (let s = 0; s < 3; s++) {
+if (shelves[c][s]) shelves[c][s] = active[idx++];
+}
+}
+renderCabinet();
+updateHUD();
+}
+function useAutoMatch() {
+if (gold < 50 || isPaused) return;
+const allVisible = [
+...shelves.flat().filter(Boolean),
+...conveyorItems.map(i => i.typeId)
+];
+const counts = {};
+allVisible.forEach(id => counts[id] = (counts[id] || 0) + 1);
+const targetId = Object.keys(counts).find(id => counts[id] >= 3);
+if (!targetId) return;
+gold -= 50;
+tapSelected = null;
+let removed = 0;
+for (let c = 0; c < 8 && removed < 3; c++) {
+for (let s = 0; s < 3 && removed < 3; s++) {
+if (shelves[c][s] === targetId) {
+shelves[c][s] = null;
+removed++;
+}
+}
+}
+if (removed < 3) {
+for (let i = conveyorItems.length - 1; i >= 0 && removed < 3; i--) {
+if (conveyorItems[i].typeId === targetId) {
+conveyorItems[i].el.remove();
+conveyorItems.splice(i, 1);
+removed++;
+}
+}
+}
+score += 100 * combo;
+renderCabinet();
+checkMatches();
+updateHUD();
+}
+function showInfo() {
+isPaused = true;
+openModal(
+"Alchemist's Shelf",
+"Drag potions (or tap a potion then tap an empty slot) from the side conveyors onto the shelves. Line up 3 identical potions in any cubby to poof them away for points!",
+"Resume",
+() => { isPaused = false; },
+true
+);
+}
+function openModal(title, text, btnText, callback, showVersion = false) {
+document.getElementById('modalTitle').textContent = title;
+document.getElementById('modalText').textContent = text;
+const verEl = document.getElementById('modalVersion');
+verEl.textContent = showVersion ? APP_VERSION : '';
+verEl.style.display = showVersion ? 'block' : 'none';
+const btn = document.getElementById('modalBtn');
+btn.textContent = btnText;
+btn.onclick = () => {
+document.getElementById('modalOverlay').style.display = 'none';
+callback();
+};
+document.getElementById('modalOverlay').style.display = 'flex';
+}
+initLevel(level);
+requestAnimationFrame(gameLoop);
+  </script>
+</body>
+</html>
