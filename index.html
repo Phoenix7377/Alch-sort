@@ -756,6 +756,25 @@ nextSpawnSide = side === 'left' ? 'right' : 'left';
 updateHUD();
 return true;
 }
+let gameLoopRequestId = null;
+function scheduleGameLoop() {
+  if (gameLoopRequestId !== null) return;
+  gameLoopRequestId = requestAnimationFrame(timestamp => {
+    gameLoopRequestId = null;
+    gameLoop(timestamp);
+  });
+}
+function resumeGameSession() {
+  const modal = document.getElementById('modalOverlay');
+  const mode = document.getElementById('modeOverlay');
+  const powers = document.getElementById('powerChoiceOverlay');
+  if (modal) modal.style.display = 'none';
+  if (mode) mode.style.display = 'none';
+  if (powers) powers.style.display = 'none';
+  isPaused = false;
+  lastFrameTime = 0;
+  scheduleGameLoop();
+}
 function gameLoop(timestamp){
  if(!lastFrameTime)lastFrameTime=timestamp;
  const dt=Math.min((timestamp-lastFrameTime)/1000,.1);lastFrameTime=timestamp;
@@ -800,7 +819,7 @@ function gameLoop(timestamp){
   }
   if(gameMode!=='levels'&&spawnDeck.length===0)refillEndlessDeck();
  }
- requestAnimationFrame(gameLoop);
+ scheduleGameLoop();
 }
 /* DRAG AND DROP SYSTEM (WITH TAP FALLBACK) */
 function startDragFromShelf(e, cubbyIdx, slotIdx, typeId, sourceEl) {
@@ -1144,7 +1163,7 @@ openModal(
 "Alchemist's Shelf",
 "Sort medieval relics from the moving belts into the shelves. Match 3 identical relics in one cubby to clear them. Reach the level's score goal before its timer expires. Drag, or tap a relic and then an empty slot.",
 "Resume",
-() => { isPaused = false; },
+() => { isPaused = false; lastFrameTime = 0; },
 true
 );
 }
@@ -1257,6 +1276,7 @@ btn.textContent=btnText;
 btn.onclick = () => {
 document.getElementById('modalOverlay').style.display = 'none';
 callback();
+if (!isPaused) resumeGameSession();
 };
 document.getElementById('modalOverlay').style.display = 'flex';
 }
@@ -1275,7 +1295,21 @@ if ('serviceWorker' in navigator) {
     } catch (error) { console.warn('Offline support could not be registered:', error); }
   });
 }
-requestAnimationFrame(gameLoop);
+scheduleGameLoop();
+window.addEventListener('pageshow', () => {
+  lastFrameTime = 0;
+  scheduleGameLoop();
+});
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible') {
+    lastFrameTime = 0;
+    scheduleGameLoop();
+  }
+});
+window.addEventListener('focus', () => {
+  lastFrameTime = 0;
+  scheduleGameLoop();
+});
   </script>
 </body>
 </html>
