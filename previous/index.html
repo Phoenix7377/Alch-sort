@@ -1190,7 +1190,7 @@ updateBtn.disabled = true;
 updateBtn.textContent = 'Checking…';
 status.textContent = 'Checking the latest published version…';
 try {
-const response = await fetch('./version.json?check=' + Date.now(), { cache: 'no-store' });
+const response = await fetch('../version.json?check=' + Date.now(), { cache: 'no-store' });
 if (!response.ok) throw new Error('Version file not available yet');
 const latest = await response.json();
 if (!latest.version || !latest.url) throw new Error('Invalid version information');
@@ -1219,7 +1219,7 @@ updateBtn.disabled = false;
 }
 function restorePreviousVersion() {
 if (!window.confirm('Return to the saved previous game version?')) return;
-window.location.href = './previous/index.html?rollback=' + Date.now();
+window.location.href = '../?return=' + Date.now();
 }
 function openModal(title, text, btnText, callback, showVersion = false) {
 document.getElementById('modalTitle').textContent = title;
@@ -1252,7 +1252,7 @@ updateModeFields();
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', async () => {
     try {
-      const registration = await navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' });
+      const registration = await navigator.serviceWorker.register('../sw.js', { updateViaCache: 'none' });
       registration.update().catch(() => {});
       document.addEventListener('visibilitychange', () => {
         if (document.visibilityState === 'visible') registration.update().catch(() => {});
