@@ -592,6 +592,8 @@ document.getElementById('leftTrack').innerHTML = '';
 document.getElementById('rightTrack').innerHTML = '';
 document.getElementById('leftTrack').classList.remove('frozen');
 document.getElementById('rightTrack').classList.remove('frozen');
+document.getElementById('leftTrack').classList.remove('honey-slow');
+document.getElementById('rightTrack').classList.remove('honey-slow');
 updateComboUI();
 const numTypes = Math.min(4 + Math.floor(lvl / 2), POTION_TYPES.length);
 const tripletsPerType = 2 + Math.min(Math.floor(lvl / 2), 3);
@@ -1029,7 +1031,7 @@ const modeDisplay = gameMode === 'levels' ? `Lv. ${level}`
     })();
 document.getElementById('levelDisplay').textContent = modeDisplay;
 document.getElementById('scoreDisplay').textContent = score;
-document.getElementById('remainingDisplay').textContent = remaining;
+
 document.getElementById('goldDisplay').textContent = gold;
 if (typeof renderPowerBar === 'function') renderPowerBar();
 }
@@ -1079,13 +1081,14 @@ const targetId = Object.keys(counts).find(id => counts[id] >= 3);
 if (!targetId) return;
 gold -= 55;
 tapSelected = null;
+isPaused = true;
 const sources=[];
 for(let c=0;c<8&&sources.length<3;c++)for(let s=0;s<3&&sources.length<3;s++)if(shelves[c][s]===targetId)sources.push({kind:'shelf',c,s,el:document.querySelectorAll('.cubby')[c]?.querySelectorAll('.slot')[s]?.firstElementChild});
 for(const item of conveyorItems)if(sources.length<3&&item.typeId===targetId)sources.push({kind:'belt',item,el:item.el});
-if(sources.length!==3){gold+=55;return;}
+if(sources.length!==3){gold+=55;isPaused=false;return;}
 const ghosts=[],tx=window.innerWidth/2,ty=window.innerHeight/2;
 for(const src of sources){if(!src.el)continue;const r=src.el.getBoundingClientRect();const g=document.createElement('div');g.className='brew-ghost';g.innerHTML=getPotionSVG(targetId);g.style.left=r.left+'px';g.style.top=r.top+'px';document.body.appendChild(g);ghosts.push(g);requestAnimationFrame(()=>{g.style.left=tx+'px';g.style.top=ty+'px';g.style.transform='scale(.2) rotate(240deg)';g.style.opacity='0';});}
-setTimeout(()=>{for(const src of sources){if(src.kind==='shelf')shelves[src.c][src.s]=null;else{src.item.el.remove();conveyorItems=conveyorItems.filter(x=>x.uid!==src.item.uid);}}ghosts.forEach(g=>g.remove());score+=100*combo;gold+=8*combo;checkMatches();updateHUD();},440);
+setTimeout(()=>{for(const src of sources){if(src.kind==='shelf')shelves[src.c][src.s]=null;else{src.item.el.remove();conveyorItems=conveyorItems.filter(x=>x.uid!==src.item.uid);}}ghosts.forEach(g=>g.remove());score+=100*combo;gold+=8*combo;isPaused=false;checkMatches();updateHUD();},440);
 updateHUD();
 }
 function useHoney() {
