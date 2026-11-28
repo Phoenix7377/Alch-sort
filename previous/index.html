@@ -344,12 +344,52 @@
       cursor: pointer;
       width: 100%;
     }
+    .modal-tools {
+      display: grid;
+      gap: 8px;
+      margin-top: 10px;
+    }
+    .modal-tools[hidden] { display: none !important; }
+    .utility-btn {
+      width: 100%;
+      border: 1px solid #b47b56;
+      border-radius: 9px;
+      padding: 10px 12px;
+      color: var(--parchment);
+      background: linear-gradient(180deg, #784b30, #4a2c1d);
+      font-size: 0.88rem;
+      font-weight: bold;
+      cursor: pointer;
+    }
+    .utility-btn:disabled { opacity: 0.6; cursor: wait; }
+    .utility-btn.danger {
+      border-color: #b45309;
+      background: linear-gradient(180deg, #7f1d1d, #451a1a);
+    }
+    .update-status {
+      min-height: 1.1em;
+      margin: 8px 0 0 !important;
+      font-size: 0.78rem !important;
+      color: #fde68a;
+    }
     .version-print {
       margin-top: 10px;
       font-size: 0.68rem;
       font-family: monospace;
-      color: rgba(254, 243, 199, 0.45);
+      color: rgba(254, 243, 199, 0.6);
       letter-spacing: 0.5px;
+    }
+    @media (max-height: 620px) {
+      .game-container { padding: 4px; }
+      .top-hud { padding: 4px 6px; }
+      .combo-banner { margin: 1px auto; }
+      .cabinet { padding: 4px; }
+      .shelf-row { gap: 4px; margin-bottom: 4px; }
+      .bottom-bar { padding: 4px; gap: 5px; }
+      .power-btn { padding: 3px; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
     }
   </style>
 </head>
@@ -381,11 +421,16 @@
       <h2 id="modalTitle">Level Complete!</h2>
       <p id="modalText">All potions have been sorted.</p>
       <button type="button" class="action-btn" id="modalBtn">Next Level</button>
+      <div class="modal-tools" id="modalTools" hidden>
+        <button type="button" class="utility-btn" id="updateBtn">Check for updates</button>
+        <button type="button" class="utility-btn danger" id="rollbackBtn">Return to current version</button>
+        <p class="update-status" id="updateStatus" aria-live="polite"></p>
+      </div>
       <div class="version-print" id="modalVersion"></div>
     </div>
   </div>
   <script>
-const APP_VERSION = "Build v1.4";
+const APP_VERSION = "1.5.0";
 const POTION_TYPES = [
 { id: 'health', color: '#ef4444', glow: '#fca5a5', shape: 'round' },
 { id: 'mana',   color: '#3b82f6', glow: '#93c5fd', shape: 'tall' },
@@ -462,19 +507,15 @@ const j = Math.floor(Math.random() * (i + 1));
 [deck[i], deck[j]] = [deck[j], deck[i]];
 }
 shelves = Array.from({ length: 8 }, () => [null, null, null]);
-let placed = 0;
-while (placed < 12 && deck.length > 0) {
-const c = Math.floor(Math.random() * 8);
-const s = Math.floor(Math.random() * 3);
-if (shelves[c][s] === null) {
-const candidate = deck.pop();
-if (shelves[c].filter(x => x === candidate).length < 2) {
-shelves[c][s] = candidate;
-placed++;
-} else {
-deck.unshift(candidate);
+const openingSlots = Array.from({ length: 24 }, (_, index) => [Math.floor(index / 3), index % 3]);
+for (let i = openingSlots.length - 1; i > 0; i--) {
+const j = Math.floor(Math.random() * (i + 1));
+[openingSlots[i], openingSlots[j]] = [openingSlots[j], openingSlots[i]];
 }
-}
+for (const [c, slot] of openingSlots) {
+if (shelves.flat().filter(Boolean).length >= 12 || deck.length === 0) break;
+const candidateIndex = deck.findIndex(typeId => shelves[c].filter(x => x === typeId).length < 2);
+if (candidateIndex >= 0) shelves[c][slot] = deck.splice(candidateIndex, 1)[0];
 }
 spawnDeck = deck;
 spawnCooldown = 0.2;
@@ -700,6 +741,13 @@ targetSlot.classList.add('drop-hover');
 }
 }
 });
+window.addEventListener('pointercancel', () => {
+if (!dragState) return;
+dragState.ghostEl.remove();
+if (dragState.sourceEl) dragState.sourceEl.classList.remove('dragging-source');
+dragState = null;
+document.querySelectorAll('.slot.drop-hover').forEach(el => el.classList.remove('drop-hover'));
+});
 window.addEventListener('pointerup', (e) => {
 if (!dragState) return;
 document.querySelectorAll('.slot.drop-hover').forEach(el => el.classList.remove('drop-hover'));
@@ -858,6 +906,7 @@ if (shelves[c][s]) shelves[c][s] = active[idx++];
 }
 }
 renderCabinet();
+checkMatches();
 updateHUD();
 }
 function useAutoMatch() {
@@ -899,18 +948,66 @@ function showInfo() {
 isPaused = true;
 openModal(
 "Alchemist's Shelf",
-"Drag potions (or tap a potion then tap an empty slot) from the side conveyors onto the shelves. Line up 3 identical potions in any cubby to poof them away for points!",
+"Move potions from the conveyors into the shelves. Match 3 identical potions in one cubby to clear them. Drag, or tap a potion and then an empty slot.",
 "Resume",
 () => { isPaused = false; },
 true
 );
 }
+async function checkForUpdates() {
+const updateBtn = document.getElementById('updateBtn');
+const status = document.getElementById('updateStatus');
+updateBtn.disabled = true;
+updateBtn.textContent = 'Checking…';
+status.textContent = 'Checking the latest published version…';
+try {
+const response = await fetch('../version.json?check=' + Date.now(), { cache: 'no-store' });
+if (!response.ok) throw new Error('Version file not available yet');
+const latest = await response.json();
+if (!latest.version || !latest.url) throw new Error('Invalid version information');
+if (latest.version === APP_VERSION) {
+status.textContent = 'You’re up to date.';
+updateBtn.textContent = 'Check again';
+updateBtn.onclick = checkForUpdates;
+} else {
+status.textContent = 'Update available: v' + latest.version;
+updateBtn.textContent = 'Install update';
+updateBtn.onclick = () => {
+status.textContent = 'Opening the latest published build…';
+const target = new URL(latest.url, window.location.href);
+target.searchParams.set('v', latest.version);
+target.searchParams.set('refresh', Date.now());
+window.location.replace(target.toString());
+};
+}
+} catch (error) {
+status.textContent = 'Could not check right now. Try again when online.';
+updateBtn.textContent = 'Try again';
+updateBtn.onclick = checkForUpdates;
+} finally {
+updateBtn.disabled = false;
+}
+}
+function restorePreviousVersion() {
+if (!window.confirm('Return to the current published game version?')) return;
+window.location.href = '../?return=' + Date.now();
+}
 function openModal(title, text, btnText, callback, showVersion = false) {
 document.getElementById('modalTitle').textContent = title;
 document.getElementById('modalText').textContent = text;
 const verEl = document.getElementById('modalVersion');
-verEl.textContent = showVersion ? APP_VERSION : '';
+verEl.textContent = showVersion ? 'Version ' + APP_VERSION : '';
 verEl.style.display = showVersion ? 'block' : 'none';
+const tools = document.getElementById('modalTools');
+tools.hidden = !showVersion;
+if (showVersion) {
+const updateBtn = document.getElementById('updateBtn');
+updateBtn.textContent = 'Check for updates';
+updateBtn.onclick = checkForUpdates;
+updateBtn.disabled = false;
+document.getElementById('updateStatus').textContent = ' ';
+document.getElementById('rollbackBtn').onclick = restorePreviousVersion;
+}
 const btn = document.getElementById('modalBtn');
 btn.textContent = btnText;
 btn.onclick = () => {
