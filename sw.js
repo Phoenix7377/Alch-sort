@@ -31,8 +31,7 @@ self.addEventListener('fetch', event => {
       try {
         const fresh = await fetch(request, { cache: 'no-store' });
         if (fresh && fresh.ok) {
-          const cacheKey = isNavigation ? new URL('./index.html', self.registration.scope).href : request;
-          await cache.put(cacheKey, fresh.clone());
+          await cache.put(request, fresh.clone());
         }
         return fresh;
       } catch (error) {
