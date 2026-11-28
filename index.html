@@ -532,8 +532,10 @@
       <button type="button" class="action-btn" id="modalBtn">Next Level</button>
       <button type="button" class="utility-btn secondary-action" id="resetLevelBtn" hidden>Reset level</button>
       <div class="modal-tools" id="modalTools" hidden>
-        <button type="button" class="utility-btn action-btn" id="installAppBtn">Install app</button>
-        <p class="update-status" id="installStatus" aria-live="polite">Install Alchemist’s Shelf for an app icon and offline launch.</p>
+        <button type="button" class="utility-btn action-btn" id="installAppBtn">Install Android app</button>
+        <p class="update-status" id="installStatus" aria-live="polite">Download the Android APK and install it on your device.</p>
+        <button type="button" class="utility-btn" id="installWebBtn">Install web version</button>
+        <p class="update-status" id="installWebStatus" aria-live="polite">Add the web app to your home screen for an app-like experience.</p>
         <button type="button" class="utility-btn" id="updateBtn">Check for updates</button>
         <button type="button" class="utility-btn danger" id="rollbackBtn">Restore previous version</button>
         <p class="update-status" id="updateStatus" aria-live="polite"></p>
@@ -542,7 +544,7 @@
     </div>
   </div>
   <script>
-const APP_VERSION = "1.13.1";
+const APP_VERSION = "1.13.2";
 const DIFFICULTIES = {
   easy: { speed: 0.78, spawn: 2.65, label: 'Easy' },
   normal: { speed: 1, spawn: 2.2, label: 'Normal' },
@@ -1227,6 +1229,36 @@ async function installGameApp() {
   }
 }
 document.getElementById('installAppBtn').addEventListener('click', installGameApp);
+async function installWebVersion() {
+  const status = document.getElementById('installWebStatus');
+  if (window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone) {
+    status.textContent = 'The web version is already installed.';
+    return;
+  }
+  if (deferredInstallPrompt) {
+    const installPrompt = deferredInstallPrompt;
+    deferredInstallPrompt = null;
+    try {
+      await installPrompt.prompt();
+      const choice = await installPrompt.userChoice;
+      status.textContent = choice && choice.outcome === 'accepted'
+        ? 'Web installation accepted. Look for Alchemist’s Shelf on your home screen or app list.'
+        : 'Installation was cancelled. You can try again or use your browser menu.';
+    } catch (error) {
+      status.textContent = 'The install prompt could not open. Use your browser menu and choose Install app or Add to Home Screen.';
+      console.warn('Web app installation prompt failed:', error);
+    }
+    return;
+  }
+  if (/iphone|ipad|ipod/i.test(navigator.userAgent)) {
+    status.textContent = 'On iPhone or iPad: open this page in Safari, tap Share, then Add to Home Screen.';
+  } else if (/android/i.test(navigator.userAgent)) {
+    status.textContent = 'To install the web version: open this page in Chrome, tap ⋮, then choose Install app or Add to Home screen. This is separate from the Android APK.';
+  } else {
+    status.textContent = 'To install the web version: open your browser menu and choose Install app. If that option is unavailable, use Add to Home Screen where supported.';
+  }
+}
+document.getElementById('installWebBtn').addEventListener('click', installWebVersion);
 async function checkForUpdates() {
 const updateBtn = document.getElementById('updateBtn');
 const status = document.getElementById('updateStatus');
