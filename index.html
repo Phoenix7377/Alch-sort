@@ -557,8 +557,6 @@ let level=1;
 let gameMode='levels';
 const HIGH_SCORE_KEY='alchemistShelfHighScore';
 let highScore=(()=>{try{return Math.max(0,Number(localStorage.getItem(HIGH_SCORE_KEY))||0);}catch(_){return 0;}})();
-let nextPowerRewardLevel=8+Math.floor(Math.random()*4);
-let newPowerUpsUnlocked=false;
 let levelTimeLimit=90,levelTimeRemaining=90,levelTargetScore=350,levelStartScore=0,levelStartGold=150,lastLevelSecond=-1;
 let royalFavorTimer=0,conveyorMorphTimer=0,conveyorMorphSide=null,conveyorMorphType=null,lastMovedTypeId=null;
 let difficulty = 'normal';
@@ -604,7 +602,7 @@ function getPotionSVG(typeId){
 }
 function initLevel(lvl) {
 isPaused=false;
-levelStartScore=score;levelStartGold=gold;levelTimeRemaining=levelTimeLimit;levelTargetScore=300+40*(lvl-1)+6*(lvl-1)*(lvl-1);lastLevelSecond=-1;
+levelStartScore=score;levelStartGold=gold;levelTimeRemaining=levelTimeLimit;levelTargetScore=lvl<=10?300+40*(lvl-1)+6*(lvl-1)*(lvl-1):1146+(lvl-10)*24;lastLevelSecond=-1;
 gameEnded = false;
 combo = 1;
 lastMatchTime = 0;
@@ -781,7 +779,7 @@ function gameLoop(timestamp){
     conveyorMorphSide=null;conveyorMorphType=null;renderCabinet();
    }
   }
-  const baseSpeed=(gameMode==='levels'?25+(level-1)*.12:25)*getDifficultySettings().speed*(slowMoTimer>0?.48:1);
+  const baseSpeed=(gameMode==='levels'?25+(level-1)*.12:25)*getDifficultySettings().speed;
   const rightH=document.getElementById('rightTrack').clientHeight||420;
   for(const item of [...conveyorItems]){
    const speed=baseSpeed*(frozenSide===item.side?0:honeySide===item.side?.52:1);
@@ -1131,7 +1129,7 @@ function startGameMode(mode) {
     timeLimitSeconds = minutes * 60;
     timeRemaining = timeLimitSeconds;
   } else if (gameMode === 'endless') timeRemaining = 0;
-  level=1;score=0;combo=1;gold=150;newPowerUpsUnlocked=false;nextPowerRewardLevel=8+Math.floor(Math.random()*4);royalFavorTimer=0;conveyorMorphTimer=0;conveyorMorphSide=null;conveyorMorphType=null;lastMovedTypeId=null;levelTimeRemaining=levelTimeLimit;levelTargetScore=300;levelStartScore=0;levelStartGold=150;
+  level=1;score=0;combo=1;gold=150;royalFavorTimer=0;conveyorMorphTimer=0;conveyorMorphSide=null;conveyorMorphType=null;lastMovedTypeId=null;levelTimeRemaining=levelTimeLimit;levelTargetScore=300;levelStartScore=0;levelStartGold=150;
   equippedPowers=['freeze'];powerSlots=1;
   gameEnded = false; isPaused = false; lastTimerDisplay = -1;
   document.getElementById('modeOverlay').style.display = 'none';
