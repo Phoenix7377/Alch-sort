@@ -1040,7 +1040,7 @@ function useFreeze() {
 if (gold < 30 || isPaused || gameEnded || !equippedPowers.includes('freeze') || freezeTimer > 0) return;
 gold -= 30;
 const leftCount=conveyorItems.filter(x=>x.side==='left').length, rightCount=conveyorItems.filter(x=>x.side==='right').length;
-frozenSide = leftCount <= rightCount ? 'left' : 'right';
+frozenSide = leftCount >= rightCount ? 'left' : 'right';
 freezeTimer = 6;
 document.getElementById(frozenSide+'Track').classList.add('frozen');
 updateHUD();
