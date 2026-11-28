@@ -1,5 +1,5 @@
-const CACHE_NAME = 'alch-sort-shell-v1.10.0';
-const APP_FILES = ['./', './index.html', './version.json', './previous/index.html'];
+const CACHE_NAME = 'alch-sort-shell-v1.11.0';
+const APP_FILES = ['./', './index.html', './version.json', './manifest.webmanifest', './icon.svg', './previous/index.html'];
 
 self.addEventListener('install', event => {
   event.waitUntil((async () => {
