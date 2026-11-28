@@ -398,6 +398,13 @@
       color: rgba(254, 243, 199, 0.6);
       letter-spacing: 0.5px;
     }
+    @media (max-width: 380px) {
+      .top-hud { flex-wrap: wrap; row-gap: 4px; }
+      .hud-pill { padding: 3px 6px; font-size: 0.74rem; }
+      .top-action { height: 29px; min-width: 30px; padding: 0 6px; font-size: 0.68rem; }
+      .top-action.pause { min-width: 30px; }
+      .info-btn { width: 29px; height: 29px; }
+    }
     @media (max-height: 620px) {
       .game-container { padding: 4px; }
       .top-hud { padding: 4px 6px; }
