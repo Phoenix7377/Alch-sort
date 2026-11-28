@@ -529,7 +529,7 @@ const POTION_TYPES = [
 { id: 'shadow', color: '#a855f7', glow: '#d8b4fe', shape: 'tall' },
 { id: 'fire',   color: '#f97316', glow: '#fdba74', shape: 'flask' },
 { id: 'rose', color: '#ec4899', glow: '#f9a8d4', shape: 'diamond' },
-...Array.from({length:50},(_,i)=>{const h=(i*47+19)%360;return{id:'arcane-'+(i+1),color:'hsl('+h+' 78% 54%)',glow:'hsl('+h+' 95% 82%)',shape:['round','tall','flask','diamond'][i%4]};})
+...Array.from({length:51},(_,i)=>{const h=(i*47+19)%360;return{id:'arcane-'+(i+1),color:'hsl('+h+' 78% 54%)',glow:'hsl('+h+' 95% 82%)',shape:['round','tall','flask','diamond'][i%4]};})
 ];
 const ITEM_H = 54;
 const ITEM_GAP = 56;
@@ -538,6 +538,7 @@ let gameMode='levels';
 const HIGH_SCORE_KEY='alchemistShelfHighScore';
 let highScore=(()=>{try{return Math.max(0,Number(localStorage.getItem(HIGH_SCORE_KEY))||0);}catch(_){return 0;}})();
 let nextPowerRewardLevel=8+Math.floor(Math.random()*4);
+let newPowerUpsUnlocked=false;
 let slowMoTimer=0,goldRushCharges=0;
 let difficulty = 'normal';
 let timeLimitSeconds = 300;
@@ -566,7 +567,7 @@ let uidCounter = 1;
 let dragState = null;
 let tapSelected=null;
 function saveHighScore(){if(score>highScore){highScore=score;try{localStorage.setItem(HIGH_SCORE_KEY,String(highScore));}catch(_){}}}
-function getActivePotionTypes(lvl){const a=POTION_TYPES.slice(0,8),n=Math.max(0,Math.floor(lvl/5)-1);for(let i=0;i<n;i++){const j=8+Math.floor(i/8);if(POTION_TYPES[j])a[i%8]=POTION_TYPES[j];}return a;}
+function getActivePotionTypes(lvl){const a=POTION_TYPES.slice(0,8),n=Math.floor(lvl/5);for(let i=0;i<n;i++){const j=8+i;if(POTION_TYPES[j])a[i%8]=POTION_TYPES[j];}return a;}
 function getPotionSVG(typeId) {
   const p = POTION_TYPES.find(x => x.id === typeId);
   if (!p) return '';
@@ -611,7 +612,7 @@ const tripletsPerType = 2 + Math.min(Math.floor(lvl / 2), 3);
 powerSlots = gameMode === 'levels' ? Math.min(4, 1 + Math.floor((lvl - 1) / 2)) : 3;
 if (!equippedPowers.length) equippedPowers = ['freeze'];
 if (equippedPowers.length > powerSlots) equippedPowers = equippedPowers.slice(0, powerSlots);
-if(gameMode==='levels'&&lvl>=nextPowerRewardLevel){nextPowerRewardLevel=lvl+7+Math.floor(Math.random()*4);setTimeout(()=>{if(level===lvl&&!gameEnded)openPowerChoice(true,true);},350);}else{setTimeout(()=>{if(level===lvl&&!gameEnded&&equippedPowers.length<powerSlots)openPowerChoice(true,false);},350);}
+if(gameMode==='levels'&&lvl>=nextPowerRewardLevel){newPowerUpsUnlocked=true;nextPowerRewardLevel=lvl+7+Math.floor(Math.random()*4);setTimeout(()=>{if(level===lvl&&!gameEnded)openPowerChoice(true,true);},350);}else{setTimeout(()=>{if(level===lvl&&!gameEnded&&equippedPowers.length<powerSlots)openPowerChoice(true,false);},350);}
 let deck = [];
 for (let i = 0; i < numTypes; i++) {
 for (let t = 0; t < tripletsPerType * 3; t++) {
@@ -1109,15 +1110,15 @@ function hasBrewTriple(){const counts={};shelves.flat().filter(Boolean).concat(c
 function openPowerChoice(unlock=false,milestone=false){
  if(isPaused||gameEnded)return;isPaused=true;
  const newPowers=['slowmo','goldrush','banish'],pool=['freeze','brew','shuffle','honey',...newPowers];
- const available=(milestone?newPowers:pool).filter(x=>!equippedPowers.includes(x));
+ const available=(milestone?newPowers:pool.filter(x=>!newPowers.includes(x)||newPowerUpsUnlocked)).filter(x=>!equippedPowers.includes(x));
  const labels={freeze:'❄️ Freeze — stop one belt for 6 seconds',brew:'✨ Brew 3 — combine three matching potions',shuffle:'🌪️ Shuffle — rearrange shelf potions',honey:'🍯 Honey — slow one belt for 6 seconds',slowmo:'⏳ Time Warp — slow both belts for 8 seconds',goldrush:'💰 Gold Rush — triple the next 3 match rewards',banish:'🪄 Banish — remove one conveyor potion'};
  const replaceField=document.getElementById('replacePowerField'),replace=document.getElementById('replacePowerSelect'),list=document.getElementById('powerChoiceList');
  replace.innerHTML=equippedPowers.map(x=>'<option value="'+x+'">'+x+'</option>').join('');
- replaceField.hidden=equippedPowers.length<powerSlots;
+ replaceField.hidden=!milestone&&equippedPowers.length<powerSlots;
  document.getElementById('powerChoiceTitle').textContent=milestone?'New power-up discovery!':unlock?'New power-up slot!':'Manage power-ups';
  document.getElementById('powerChoiceText').textContent=milestone?'Choose one of three newly discovered powers to replace one you already use.':equippedPowers.length<powerSlots?'Choose a power-up for your new slot.':'Choose a new power-up and replace one you own.';
  list.replaceChildren();
- available.forEach(id=>{const b=document.createElement('button');b.className='utility-btn';b.textContent=labels[id];b.onclick=()=>{if(equippedPowers.includes(id))return;if(equippedPowers.length>=powerSlots){const old=replace.value;equippedPowers=equippedPowers.map(x=>x===old?id:x);}else equippedPowers.push(id);document.getElementById('powerChoiceOverlay').style.display='none';isPaused=false;renderPowerBar();updateHUD();};list.appendChild(b);});
+ available.forEach(id=>{const b=document.createElement('button');b.className='utility-btn';b.textContent=labels[id];b.onclick=()=>{if(equippedPowers.includes(id))return;if(milestone||equippedPowers.length>=powerSlots){const old=replace.value;equippedPowers=equippedPowers.map(x=>x===old?id:x);}else equippedPowers.push(id);document.getElementById('powerChoiceOverlay').style.display='none';isPaused=false;renderPowerBar();updateHUD();};list.appendChild(b);});
  document.getElementById('powerChoiceCancel').onclick=()=>{document.getElementById('powerChoiceOverlay').style.display='none';isPaused=false;renderPowerBar();};
  document.getElementById('powerChoiceOverlay').style.display='flex';
 }
@@ -1157,8 +1158,8 @@ function startGameMode(mode) {
     timeLimitSeconds = minutes * 60;
     timeRemaining = timeLimitSeconds;
   } else if (gameMode === 'endless') timeRemaining = 0;
-  level = 1; score = 0; combo = 1; gold = 150;
-  equippedPowers=['freeze']; powerSlots=1;
+  level=1;score=0;combo=1;gold=150;newPowerUpsUnlocked=false;nextPowerRewardLevel=8+Math.floor(Math.random()*4);slowMoTimer=0;goldRushCharges=0;
+  equippedPowers=['freeze'];powerSlots=1;
   gameEnded = false; isPaused = false; lastTimerDisplay = -1;
   document.getElementById('modeOverlay').style.display = 'none';
   document.getElementById('modalOverlay').style.display = 'none';
