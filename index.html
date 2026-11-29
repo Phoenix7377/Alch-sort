@@ -1202,8 +1202,8 @@ function isAndroidApkShell() {
   const isAndroid = /android/i.test(ua);
   // Android WebView user agents normally contain "; wv)". Trusted Web Activities
   // identify their launching Android package through the android-app referrer.
-  const isAndroidWebView = isAndroid && /;\\s*wv\\)/i.test(ua);
-  const launchedFromAndroidPackage = /^android-app:\\/\\//i.test(document.referrer || '');
+  const isAndroidWebView = isAndroid && /;\s*wv\)/i.test(ua);
+  const launchedFromAndroidPackage = /^android-app:\/\//i.test(document.referrer || '');
   return isAndroid && (isAndroidWebView || launchedFromAndroidPackage);
 }
 function isWebAppInstalled() {
@@ -1239,7 +1239,9 @@ window.addEventListener('appinstalled', () => {
 });
 async function installGameApp() {
   const status = document.getElementById('installStatus');
-  // Android users receive the actual APK stored in this repository.
+  // Never offer APK downloads from inside the APK itself.
+  if (isAndroidApkShell()) return;
+  // Android browser users receive the actual APK stored in this repository.
   if (/android/i.test(navigator.userAgent)) {
     status.textContent = 'Downloading the Android app… If prompted, allow your browser to download the APK. After it downloads, open it to install Alchemist’s Shelf.';
     const apkLink = document.createElement('a');
@@ -1251,7 +1253,6 @@ async function installGameApp() {
     apkLink.remove();
     return;
   }
-  if (isAndroidApkShell()) return;
   if (isWebAppInstalled()) {
     status.textContent = 'Alchemist’s Shelf is already installed.';
     return;
