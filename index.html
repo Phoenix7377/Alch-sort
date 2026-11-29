@@ -557,7 +557,7 @@
     </div>
   </div>
   <script>
-const APP_VERSION = "1.13.4";
+const APP_VERSION = "1.13.5";
 const DIFFICULTIES = {
   easy: { speed: 0.78, spawn: 2.65, label: 'Easy' },
   normal: { speed: 1, spawn: 2.2, label: 'Normal' },
@@ -1197,6 +1197,35 @@ openModal(
 true
 );
 }
+function isAndroidApkShell() {
+  const ua = navigator.userAgent || '';
+  const isAndroid = /android/i.test(ua);
+  // Android WebView user agents normally contain "; wv)". Trusted Web Activities
+  // identify their launching Android package through the android-app referrer.
+  const isAndroidWebView = isAndroid && /;\\s*wv\\)/i.test(ua);
+  const launchedFromAndroidPackage = /^android-app:\\/\\//i.test(document.referrer || '');
+  return isAndroid && (isAndroidWebView || launchedFromAndroidPackage);
+}
+function isWebAppInstalled() {
+  return window.matchMedia('(display-mode: standalone)').matches ||
+    window.matchMedia('(display-mode: fullscreen)').matches ||
+    window.navigator.standalone === true;
+}
+function updateInstallButtonVisibility() {
+  const apkShell = isAndroidApkShell();
+  const webInstalled = isWebAppInstalled();
+  const installAppBtn = document.getElementById('installAppBtn');
+  const installStatus = document.getElementById('installStatus');
+  const installWebBtn = document.getElementById('installWebBtn');
+  const installWebStatus = document.getElementById('installWebStatus');
+  // Neither download/install option belongs inside the native APK.
+  installAppBtn.hidden = apkShell;
+  installStatus.hidden = apkShell;
+  // The APK download remains available in the browser/PWA; only hide the
+  // web-install option after the web app itself is installed.
+  installWebBtn.hidden = apkShell || webInstalled;
+  installWebStatus.hidden = apkShell || webInstalled;
+}
 let deferredInstallPrompt = null;
 window.addEventListener('beforeinstallprompt', event => {
   event.preventDefault();
@@ -1206,8 +1235,7 @@ window.addEventListener('beforeinstallprompt', event => {
 });
 window.addEventListener('appinstalled', () => {
   deferredInstallPrompt = null;
-  const status = document.getElementById('installStatus');
-  if (status) status.textContent = 'Alchemist’s Shelf is installed. It can now be opened from your app list.';
+  updateInstallButtonVisibility();
 });
 async function installGameApp() {
   const status = document.getElementById('installStatus');
@@ -1223,7 +1251,8 @@ async function installGameApp() {
     apkLink.remove();
     return;
   }
-  if (window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone) {
+  if (isAndroidApkShell()) return;
+  if (isWebAppInstalled()) {
     status.textContent = 'Alchemist’s Shelf is already installed.';
     return;
   }
@@ -1253,10 +1282,7 @@ async function installGameApp() {
 document.getElementById('installAppBtn').addEventListener('click', installGameApp);
 async function installWebVersion() {
   const status = document.getElementById('installWebStatus');
-  if (window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone) {
-    status.textContent = 'The web version is already installed.';
-    return;
-  }
+  if (isAndroidApkShell() || isWebAppInstalled()) return;
   if (deferredInstallPrompt) {
     const installPrompt = deferredInstallPrompt;
     deferredInstallPrompt = null;
@@ -1329,11 +1355,7 @@ verEl.style.display = showVersion ? 'block' : 'none';
 const tools = document.getElementById('modalTools');
 tools.hidden = !showVersion;
 if (showVersion) {
-const installedApp = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
-document.getElementById('installAppBtn').hidden = installedApp;
-document.getElementById('installStatus').hidden = installedApp;
-document.getElementById('installWebBtn').hidden = installedApp;
-document.getElementById('installWebStatus').hidden = installedApp;
+updateInstallButtonVisibility();
 const updateBtn = document.getElementById('updateBtn');
 updateBtn.textContent = 'Check for updates';
 updateBtn.onclick = checkForUpdates;
