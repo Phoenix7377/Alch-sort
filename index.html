@@ -259,6 +259,7 @@
       background: rgba(251, 191, 36, 0.28);
       box-shadow: inset 0 0 8px rgba(251, 191, 36, 0.7);
     }
+    .slot.swap-hover { outline: 3px solid #facc15; outline-offset: -2px; filter: drop-shadow(0 0 7px #facc15); }
     .potion-wrap {
       width: 40px;
       height: 52px;
@@ -544,7 +545,7 @@
     </div>
   </div>
   <script>
-const APP_VERSION = "1.13.2";
+const APP_VERSION = "1.13.3";
 const DIFFICULTIES = {
   easy: { speed: 0.78, spawn: 2.65, label: 'Easy' },
   normal: { speed: 1, spawn: 2.2, label: 'Normal' },
@@ -607,7 +608,7 @@ function getPotionSVG(typeId){
 }
 function initLevel(lvl) {
 isPaused=false;
-levelStartScore=score;levelStartGold=gold;levelTimeRemaining=levelTimeLimit;levelTargetScore=lvl<=10?300+40*(lvl-1)+6*(lvl-1)*(lvl-1):1146+(lvl-10)*24;lastLevelSecond=-1;
+levelStartScore=score;levelStartGold=gold;levelTimeRemaining=Math.max(58,levelTimeLimit-Math.min(lvl-1,32)*0.75);levelTargetScore=lvl<=10?300+40*(lvl-1)+6*(lvl-1)*(lvl-1):1146+(lvl-10)*24;lastLevelSecond=-1;
 gameEnded = false;
 combo = 1;
 lastMatchTime = 0;
@@ -810,7 +811,7 @@ function gameLoop(timestamp){
     conveyorMorphSide=null;conveyorMorphType=null;renderCabinet();
    }
   }
-  const baseSpeed=(gameMode==='levels'?25+(level-1)*.12:25)*getDifficultySettings().speed;
+  const baseSpeed=(gameMode==='levels'?25+(level-1)*.8:25)*getDifficultySettings().speed;
   const rightH=document.getElementById('rightTrack').clientHeight||420;
   for(const item of [...conveyorItems]){
    const speed=baseSpeed*(frozenSide===item.side?0:honeySide===item.side?.52:1);
@@ -823,7 +824,7 @@ function gameLoop(timestamp){
   spawnCooldown-=dt;
   if(spawnCooldown<=0&&(spawnDeck.length>0||gameMode!=='levels')){
    let spawned=spawnConveyorPotion();if(!spawned)spawned=spawnConveyorPotion();
-   spawnCooldown=spawned?(gameMode==='levels'?Math.max(1.05,2.2-Math.min(level-1,20)*.035):getDifficultySettings().spawn):.16;
+   spawnCooldown=spawned?(gameMode==='levels'?Math.max(.85,2.2-(level-1)*.035):getDifficultySettings().spawn):.16;
   }
   if(gameMode!=='levels'&&spawnDeck.length===0)refillEndlessDeck();
  }
@@ -881,14 +882,12 @@ dragState.moved = true;
 }
 dragState.ghostEl.style.left = `${e.clientX}px`;
 dragState.ghostEl.style.top = `${e.clientY}px`;
-document.querySelectorAll('.slot.drop-hover').forEach(el => el.classList.remove('drop-hover'));
+document.querySelectorAll('.slot.drop-hover, .slot.swap-hover').forEach(el => el.classList.remove('drop-hover','swap-hover'));
 const targetSlot = getSlotAtPoint(e.clientX, e.clientY);
 if (targetSlot) {
 const c = Number(targetSlot.dataset.cubby);
 const s = Number(targetSlot.dataset.slot);
-if (shelves[c][s] === null) {
-targetSlot.classList.add('drop-hover');
-}
+targetSlot.classList.add(shelves[c][s] === null ? 'drop-hover' : 'swap-hover');
 }
 });
 window.addEventListener('pointercancel', () => {
@@ -896,11 +895,11 @@ if (!dragState) return;
 dragState.ghostEl.remove();
 if (dragState.sourceEl) dragState.sourceEl.classList.remove('dragging-source');
 dragState = null;
-document.querySelectorAll('.slot.drop-hover').forEach(el => el.classList.remove('drop-hover'));
+document.querySelectorAll('.slot.drop-hover, .slot.swap-hover').forEach(el => el.classList.remove('drop-hover','swap-hover'));
 });
 window.addEventListener('pointerup', (e) => {
 if (!dragState) return;
-document.querySelectorAll('.slot.drop-hover').forEach(el => el.classList.remove('drop-hover'));
+document.querySelectorAll('.slot.drop-hover, .slot.swap-hover').forEach(el => el.classList.remove('drop-hover','swap-hover'));
 const targetSlot = getSlotAtPoint(e.clientX, e.clientY);
 let placed = false;
 if (!dragState.moved) {
@@ -921,16 +920,29 @@ tapSelected = { source: 'conveyor', itemObj: dragState.itemObj, typeId: dragStat
 } else if (targetSlot) {
 const targetCubby = Number(targetSlot.dataset.cubby);
 const targetSlotIdx = Number(targetSlot.dataset.slot);
-if (shelves[targetCubby][targetSlotIdx] === null) {
+const targetType = shelves[targetCubby][targetSlotIdx];
 if (dragState.source === 'shelf') {
-shelves[dragState.cubbyIdx][dragState.slotIdx] = null;
+const sourceType = shelves[dragState.cubbyIdx][dragState.slotIdx];
+if (dragState.cubbyIdx !== targetCubby || dragState.slotIdx !== targetSlotIdx) {
+shelves[dragState.cubbyIdx][dragState.slotIdx] = targetType;
+shelves[targetCubby][targetSlotIdx] = sourceType;
+lastMovedTypeId = sourceType;
+tapSelected = null;
+placed = true;
+}
 } else if (dragState.source === 'conveyor') {
+shelves[targetCubby][targetSlotIdx] = dragState.typeId;
+if (targetType === null) {
 dragState.itemObj.el.remove();
 conveyorItems = conveyorItems.filter(x => x.uid !== dragState.itemObj.uid);
+} else {
+dragState.itemObj.typeId = targetType;
+dragState.itemObj.originalTypeId = null;
+dragState.itemObj.el.innerHTML = getPotionSVG(targetType);
 }
-shelves[targetCubby][targetSlotIdx]=dragState.typeId;lastMovedTypeId=dragState.typeId;
-tapSelected=null;
-placed=true;
+lastMovedTypeId = dragState.typeId;
+tapSelected = null;
+placed = true;
 }
 }
 dragState.ghostEl.remove();
@@ -945,18 +957,16 @@ updateHUD();
 function getSlotAtPoint(x, y) {
   const elements = document.elementsFromPoint(x, y);
   const direct = elements.find(el => el.classList && el.classList.contains('slot'));
-  if (direct && shelves[Number(direct.dataset.cubby)][Number(direct.dataset.slot)] === null) return direct;
+  if (direct) return direct;
   const bounds = document.getElementById('cabinet').getBoundingClientRect();
-  if (x < bounds.left - 36 || x > bounds.right + 36 || y < bounds.top - 36 || y > bounds.bottom + 36) return direct || null;
+  if (x < bounds.left - 36 || x > bounds.right + 36 || y < bounds.top - 36 || y > bounds.bottom + 36) return null;
   let nearest = null, nearestDistance = 86;
   document.querySelectorAll('.slot').forEach(slot => {
-    const c = Number(slot.dataset.cubby), s = Number(slot.dataset.slot);
-    if (shelves[c][s] !== null) return;
     const rect = slot.getBoundingClientRect();
     const distance = Math.hypot(x - rect.left - rect.width / 2, y - rect.top - rect.height / 2);
     if (distance < nearestDistance) { nearestDistance = distance; nearest = slot; }
   });
-  return nearest || direct || null;
+  return nearest;
 }
 /* MATCHING & POOF EFFECTS */
 function checkMatches() {
@@ -1169,7 +1179,7 @@ function showInfo() {
 isPaused = true;
 openModal(
 "Alchemist's Shelf",
-"Sort medieval relics from the moving belts into the shelves. Match 3 identical relics in one cubby to clear them. Reach the level's score goal before its timer expires. Drag, or tap a relic and then an empty slot.",
+"Sort medieval relics from the moving belts into the shelves. Match 3 identical relics in one cubby to clear them. Reach the level's score goal before its timer expires. Drag relics onto empty slots to place them, or onto other relics to swap their positions. You can also tap a relic, then tap an empty slot.",
 "Resume",
 () => { isPaused = false; },
 true
