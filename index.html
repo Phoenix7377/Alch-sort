@@ -562,9 +562,9 @@
       <button type="button" class="action-btn" id="modalBtn">Next Level</button>
       <button type="button" class="utility-btn secondary-action" id="resetLevelBtn" hidden>Reset level</button>
       <div class="modal-tools" id="modalTools" hidden>
-        <button type="button" class="utility-btn action-btn" id="installAppBtn">Install Android app</button>
-        <p class="update-status" id="installStatus" aria-live="polite">Download the Android APK and install it on your device.</p>
-        <button type="button" class="utility-btn" id="installWebBtn">Install web version</button>
+        <button type="button" class="utility-btn action-btn" id="installAppBtn">Download App APK</button>
+        <p class="update-status" id="installStatus" aria-live="polite">Download the Alchemist’s Shelf Android APK.</p>
+        <button type="button" class="utility-btn" id="installWebBtn">Install Web Version</button>
         <p class="update-status" id="installWebStatus" aria-live="polite">Add the web app to your home screen for an app-like experience.</p>
         <button type="button" class="utility-btn" id="updateBtn">Check for updates</button>
         <button type="button" class="utility-btn danger" id="rollbackBtn">Restore previous version</button>
@@ -576,7 +576,7 @@
     </div>
   </div>
   <script>
-const APP_VERSION = "1.13.7";
+const APP_VERSION = "1.13.8";
 const DIFFICULTIES = {
   easy: { speed: 0.78, spawn: 2.65, label: 'Easy' },
   normal: { speed: 1, spawn: 2.2, label: 'Normal' },
@@ -1237,70 +1237,45 @@ function updateInstallButtonVisibility() {
   const installStatus = document.getElementById('installStatus');
   const installWebBtn = document.getElementById('installWebBtn');
   const installWebStatus = document.getElementById('installWebStatus');
-  // Never offer a native APK until the correct Alchemy Sort APK is published.
-  // The APK currently in the repository is the Grocery Calculator binary.
+
+  // These two distribution/install options belong only to the browser version.
+  // The native APK already is the installed app and should not offer either option.
   installAppBtn.hidden = apkShell;
   installStatus.hidden = apkShell;
-  if (!apkShell && /android/i.test(navigator.userAgent)) {
-    installAppBtn.disabled = true;
-    installAppBtn.textContent = 'Android APK unavailable';
-    installStatus.textContent = 'The correct Alchemy Sort Android APK has not been published yet. Use Install web version instead; this will install Alchemy Sort, not Grocery Calculator.';
-  } else {
-    installAppBtn.disabled = false;
-    installAppBtn.textContent = 'Install app';
-    installStatus.textContent = 'Install Alchemist’s Shelf on your device.';
-  }
-  // Keep the separate web-install option available until the PWA is installed.
+  installAppBtn.disabled = false;
+  installAppBtn.textContent = 'Download App APK';
+  installStatus.textContent = 'Download the Alchemist’s Shelf Android APK.';
+
   installWebBtn.hidden = apkShell || webInstalled;
   installWebStatus.hidden = apkShell || webInstalled;
+  installWebBtn.textContent = 'Install Web Version';
 }
 let deferredInstallPrompt = null;
 window.addEventListener('beforeinstallprompt', event => {
   event.preventDefault();
   deferredInstallPrompt = event;
-  const button = document.getElementById('installAppBtn');
-  if (button) button.textContent = 'Install app';
 });
 window.addEventListener('appinstalled', () => {
   deferredInstallPrompt = null;
   updateInstallButtonVisibility();
 });
-async function installGameApp() {
-  const status = document.getElementById('installStatus');
+function installGameApp() {
   // Never offer APK downloads from inside the APK itself.
   if (isAndroidApkShell()) return;
-  // Fail closed on Android: do not download the Grocery Calculator APK
-  // that was mistakenly copied into this repository.
-  if (/android/i.test(navigator.userAgent)) {
-    status.textContent = 'The correct Alchemy Sort Android APK is not available yet. Please use Install web version to install Alchemist’s Shelf.';
-    return;
-  }
-  if (isWebAppInstalled()) {
-    status.textContent = 'Alchemist’s Shelf is already installed.';
-    return;
-  }
-  if (deferredInstallPrompt) {
-    const installPrompt = deferredInstallPrompt;
-    deferredInstallPrompt = null;
-    try {
-      await installPrompt.prompt();
-      const choice = await installPrompt.userChoice;
-      status.textContent = choice && choice.outcome === 'accepted'
-        ? 'Installation accepted. Look for Alchemist’s Shelf in your app list.'
-        : 'Installation was cancelled. You can try again from this button.';
-    } catch (error) {
-      status.textContent = 'The install prompt could not open. Use your browser menu and choose Install app or Add to Home Screen.';
-      console.warn('App installation prompt failed:', error);
-    }
-    return;
-  }
-  if (/iphone|ipad|ipod/i.test(navigator.userAgent)) {
-    status.textContent = 'To install on iPhone or iPad: open this page in Safari, tap Share, then Add to Home Screen.';
-  } else if (/android/i.test(navigator.userAgent)) {
-    status.textContent = 'To install on Android: open this page in Chrome, tap ⋮, then Install app (or Add to Home screen). Open the game online once before using it offline.';
-  } else {
-    status.textContent = 'To install: open your browser menu and choose Install app. The installed app can launch offline after the game has been opened online once.';
-  }
+
+  // This is the APK already hosted in the Alch-sort repository.
+  // Use a same-origin URL so the download cannot resolve to another app's APK.
+  const apkUrl = new URL('./app-release%20(2).apk', document.baseURI).href;
+  const link = document.createElement('a');
+  link.href = apkUrl;
+  link.download = 'Alchemist-Shelf.apk';
+  link.rel = 'noopener';
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+
+  document.getElementById('installStatus').textContent =
+    'Alchemist’s Shelf APK download started. Open the downloaded file to install the app.';
 }
 document.getElementById('installAppBtn').addEventListener('click', installGameApp);
 async function installWebVersion() {
