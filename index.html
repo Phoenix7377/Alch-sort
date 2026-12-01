@@ -576,7 +576,7 @@
     </div>
   </div>
   <script>
-const APP_VERSION = "1.13.6";
+const APP_VERSION = "1.13.7";
 const DIFFICULTIES = {
   easy: { speed: 0.78, spawn: 2.65, label: 'Easy' },
   normal: { speed: 1, spawn: 2.2, label: 'Normal' },
@@ -1237,11 +1237,20 @@ function updateInstallButtonVisibility() {
   const installStatus = document.getElementById('installStatus');
   const installWebBtn = document.getElementById('installWebBtn');
   const installWebStatus = document.getElementById('installWebStatus');
-  // Neither download/install option belongs inside the native APK.
+  // Never offer a native APK until the correct Alchemy Sort APK is published.
+  // The APK currently in the repository is the Grocery Calculator binary.
   installAppBtn.hidden = apkShell;
   installStatus.hidden = apkShell;
-  // The APK download remains available in the browser/PWA; only hide the
-  // web-install option after the web app itself is installed.
+  if (!apkShell && /android/i.test(navigator.userAgent)) {
+    installAppBtn.disabled = true;
+    installAppBtn.textContent = 'Android APK unavailable';
+    installStatus.textContent = 'The correct Alchemy Sort Android APK has not been published yet. Use Install web version instead; this will install Alchemy Sort, not Grocery Calculator.';
+  } else {
+    installAppBtn.disabled = false;
+    installAppBtn.textContent = 'Install app';
+    installStatus.textContent = 'Install Alchemist’s Shelf on your device.';
+  }
+  // Keep the separate web-install option available until the PWA is installed.
   installWebBtn.hidden = apkShell || webInstalled;
   installWebStatus.hidden = apkShell || webInstalled;
 }
@@ -1260,16 +1269,10 @@ async function installGameApp() {
   const status = document.getElementById('installStatus');
   // Never offer APK downloads from inside the APK itself.
   if (isAndroidApkShell()) return;
-  // Android browser users receive the actual APK stored in this repository.
+  // Fail closed on Android: do not download the Grocery Calculator APK
+  // that was mistakenly copied into this repository.
   if (/android/i.test(navigator.userAgent)) {
-    status.textContent = 'Downloading the Android app… If prompted, allow your browser to download the APK. After it downloads, open it to install Alchemist’s Shelf.';
-    const apkLink = document.createElement('a');
-    apkLink.href = 'https://raw.githubusercontent.com/Phoenix7377/Alch-sort/main/app-release%20(2).apk';
-    apkLink.download = 'Alchemist-Shelf.apk';
-    apkLink.style.display = 'none';
-    document.body.appendChild(apkLink);
-    apkLink.click();
-    apkLink.remove();
+    status.textContent = 'The correct Alchemy Sort Android APK is not available yet. Please use Install web version to install Alchemist’s Shelf.';
     return;
   }
   if (isWebAppInstalled()) {
