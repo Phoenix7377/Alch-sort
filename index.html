@@ -1265,7 +1265,7 @@ function installGameApp() {
 
   // This is the APK already hosted in the Alch-sort repository.
   // Use a same-origin URL so the download cannot resolve to another app's APK.
-  const apkUrl = new URL('./app-release%20(2).apk', document.baseURI).href;
+  const apkUrl = 'https://phoenix7377.github.io/Alch-sort/app-release%20(2).apk';
   const link = document.createElement('a');
   link.href = apkUrl;
   link.download = 'Alchemist-Shelf.apk';
@@ -1329,7 +1329,7 @@ try {
   }
   if (latest.version === APP_VERSION) {
     status.textContent = 'You’re up to date.';
-    updateBtn.textContent = 'Check again';
+    updateBtn.textContent = 'Update';
     updateBtn.onclick = checkForUpdates;
   } else {
     status.textContent = 'Update available';
@@ -1344,7 +1344,7 @@ try {
   }
 } catch (error) {
   status.textContent = 'Update status unavailable. Please try again shortly.';
-  updateBtn.textContent = 'Check again';
+  updateBtn.textContent = 'Update';
   updateBtn.onclick = checkForUpdates;
   console.warn('Update check failed:', error);
 } finally {
